@@ -5,6 +5,7 @@ import '../core/config/app_config.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../shared/ui/kit.dart';
 
 class SplashPage extends StatefulWidget {
   SplashPage({super.key});
@@ -38,7 +39,7 @@ class _SplashPageState extends State<SplashPage> {
     final s = context.watch<AppState>();
     final failed = s.status == BootStatus.failed;
     return Scaffold(
-      body: FadeSlideIn(
+      body: AmbientBackdrop(child: FadeSlideIn(
         offset: 16,
         child: Container(
         decoration: BoxDecoration(gradient: Brand.hero),
@@ -91,7 +92,7 @@ class _SplashPageState extends State<SplashPage> {
           ),
         ),
       ),
-      ),
+      )),
     );
   }
 }

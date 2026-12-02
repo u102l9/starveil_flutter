@@ -12,6 +12,7 @@ import '../../state/app_state.dart';
 import '../../theme.dart';
 import 'room_client.dart';
 import 'room_player_host.dart';
+import '../../shared/ui/kit.dart';
 
 /// 房间内嵌播放器。
 ///
@@ -425,7 +426,7 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
     if (widget.fullscreen) {
       return Scaffold(
         backgroundColor: Colors.black,
-        body: Stack(
+        body: AmbientBackdrop(child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
             // 必须 Positioned.fill：非定位 child 在 Stack 里拿 loose 约束，
@@ -455,7 +456,7 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
               ),
             ),
           ],
-        ),
+        )),
       );
     }
     // 桌面宽屏：视频填满左侧整块区域，控制条浮在底部，右侧留给消息/权限。

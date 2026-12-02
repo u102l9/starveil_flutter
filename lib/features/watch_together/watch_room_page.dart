@@ -8,6 +8,7 @@ import '../../theme.dart';
 import 'room_client.dart';
 import 'room_player.dart';
 import 'room_player_host.dart';
+import '../../shared/ui/kit.dart';
 
 /// 房间页：**手机视频在上/消息在下，桌面宽屏视频占左侧大区/消息在右侧**。
 ///
@@ -133,10 +134,10 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
     if (!s.inRoom) {
       return Scaffold(
         appBar: BrandTopBar(title: '一起看', showBack: true),
-        body: Center(
+        body: AmbientBackdrop(child: Center(
           child: Text(s.error.isEmpty ? '房间已关闭' : s.error,
               style: TextStyle(fontSize: 13, color: Brand.sub)),
-        ),
+        )),
       );
     }
     // 真全屏：整页 body 只有播放器，不嵌在 Row/Column 里。
@@ -152,13 +153,13 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
           autofocus: true,
           child: Scaffold(
             backgroundColor: Colors.black,
-            body: RoomVideoPane(
+            body: AmbientBackdrop(child: RoomVideoPane(
               session: s,
               layout: RoomPaneLayout.fill,
               fullscreen: true,
               onFullscreenChanged: (bool v) =>
                   setState(() => _videoFullscreen = v),
-            ),
+            )),
           ),
         ),
       );
@@ -182,7 +183,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
               onTap: () => s.requestSync()),
         ],
       ),
-      body: isWideDesktop(context)
+      body: AmbientBackdrop(child: isWideDesktop(context)
           ? _desktopBody(s)
           : Column(
               children: <Widget>[
@@ -199,7 +200,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
                 // ④ 输入行
                 _composer(s),
               ],
-            ),
+            )),
     );
   }
 
@@ -217,16 +218,25 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
                     setState(() => _videoFullscreen = v),
               ),
             ),
-            Container(width: 1, color: Brand.line),
+            const Hairline(vertical: true),
             SizedBox(
               width: desktopRoomSideWidth(cs.maxWidth),
-              child: Column(
-                children: <Widget>[
-                  _statusBar(s),
-                  _permissionBar(s),
-                  Expanded(child: _messageList()),
-                  _composer(s),
-                ],
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: <Color>[c.qx.tintStrong, c.qx.tint],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Column(
+                  children: <Widget>[
+                    _statusBar(s),
+                    _permissionBar(s),
+                    Expanded(child: _messageList()),
+                    _composer(s),
+                  ],
+                ),
               ),
             ),
           ],

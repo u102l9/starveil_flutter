@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import 'generic_page.dart';
 import 'notice_dialog.dart';
+import '../shared/ui/kit.dart';
 
 /// 关于 / 设置页。独立版不提供、也不展示任何服务器配置。
 class SettingsPage extends StatefulWidget {
@@ -94,7 +95,7 @@ class _SettingsPageState extends State<SettingsPage> {
     }
 
     return Scaffold(
-      body: ListView(
+      body: AmbientBackdrop(child: ListView(
         padding: EdgeInsets.only(bottom: 30),
         children: <Widget>[
           // 用首页缓存的真实海报做头图，不再是纯色块 + 大矢量图标
@@ -254,7 +255,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }

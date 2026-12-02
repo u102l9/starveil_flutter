@@ -17,6 +17,7 @@ import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import 'watch_together/room_client.dart';
 import '../theme.dart';
+import '../shared/ui/kit.dart';
 
 /// 影片页 = 播放器 + 详情/评论两个标签页。
 ///
@@ -34,7 +35,7 @@ class DetailPage extends StatelessWidget {
     final api = state.api;
     return Scaffold(
       backgroundColor: Brand.bg,
-      body: api == null
+      body: AmbientBackdrop(child: api == null
           ? ApiErrorView('未连接服务器')
           : AsyncList<ApiEnvelope>(
               loader: () => api.vodDetail(id),
@@ -43,7 +44,7 @@ class DetailPage extends StatelessWidget {
                 origin: state.origin,
                 vodId: id,
               ),
-            ),
+            )),
     );
   }
 }
@@ -699,9 +700,9 @@ class _MovieBodyState extends State<_MovieBody>
     if (_fullscreen) return _fullScreen();
     return Scaffold(
       backgroundColor: Brand.bg,
-      body: SafeArea(
+      body: AmbientBackdrop(child: SafeArea(
         child: isWideDesktop(context) ? _desktopBody() : _mobileBody(),
-      ),
+      )),
     );
   }
 
@@ -755,18 +756,27 @@ class _MovieBodyState extends State<_MovieBody>
                   ],
                 ),
               ),
-              Container(width: 1, color: Brand.line),
+              const Hairline(vertical: true),
               Expanded(
-                child: Column(
-                  children: <Widget>[
-                    _tabs(),
-                    Expanded(
-                      child: IndexedStack(
-                        index: _tab,
-                        children: <Widget>[_detailTab(), _commentTab()],
-                      ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: <Color>[c.qx.tintStrong, c.qx.tint],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                  ],
+                  ),
+                  child: Column(
+                    children: <Widget>[
+                      _tabs(),
+                      Expanded(
+                        child: IndexedStack(
+                          index: _tab,
+                          children: <Widget>[_detailTab(), _commentTab()],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -1362,7 +1372,7 @@ class _MovieBodyState extends State<_MovieBody>
   /// 全屏：同一 Player，换一套完整控制条。
   Widget _fullScreen() => Scaffold(
         backgroundColor: Colors.black,
-        body: Stack(
+        body: AmbientBackdrop(child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
             Positioned.fill(
@@ -1458,7 +1468,7 @@ class _MovieBodyState extends State<_MovieBody>
               ),
             ],
           ],
-        ),
+        )),
       );
 
   void _openSourceSheet() {

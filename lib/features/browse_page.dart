@@ -7,6 +7,7 @@ import '../models/entities.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../shared/ui/kit.dart';
 
 /// 一个列表页的完整配置。
 ///
@@ -305,7 +306,7 @@ class _BrowsePageState extends State<BrowsePage> {
           BarIcon(icon: Icons.refresh_rounded, onTap: _refresh),
         ],
       ),
-      body: Column(
+      body: AmbientBackdrop(child: Column(
         children: <Widget>[
           if (widget.cfg.showFilters) _FilterRows(
             topTypes: _topTypes,
@@ -317,7 +318,7 @@ class _BrowsePageState extends State<BrowsePage> {
           ),
           Expanded(child: _buildBody(state.origin)),
         ],
-      ),
+      )),
     );
   }
 

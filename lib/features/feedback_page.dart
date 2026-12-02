@@ -5,6 +5,7 @@ import '../core/network/api_response.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../shared/ui/kit.dart';
 
 /// 留言反馈：真列表 + 真提交，不再是一个通用列表页占位。
 class FeedbackPage extends StatefulWidget {
@@ -80,12 +81,12 @@ class _FeedbackPageState extends State<FeedbackPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: BrandTopBar(title: '留言反馈', showBack: true),
-        body: Column(
+        body: AmbientBackdrop(child: Column(
           children: <Widget>[
             Expanded(child: _body()),
             _composer(),
           ],
-        ),
+        )),
       );
 
   Widget _body() {

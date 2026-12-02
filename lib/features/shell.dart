@@ -12,6 +12,7 @@ import 'generic_page.dart';
 import 'home_page.dart';
 import 'notice_dialog.dart';
 import 'user_page.dart';
+import '../shared/ui/kit.dart';
 
 class AppShell extends StatefulWidget {
   AppShell({super.key});
@@ -105,16 +106,16 @@ class _AppShellState extends State<AppShell>
 
     if (wide) {
       return Scaffold(
-        body: Row(
+        body: AmbientBackdrop(child: Row(
           children: <Widget>[
             _SideRail(index: _index, items: _tabs, onTap: _go),
             Expanded(child: body),
           ],
-        ),
+        )),
       );
     }
     return Scaffold(
-      body: body,
+      body: AmbientBackdrop(child: body),
       bottomNavigationBar: GlassBottomNav(
         index: _index,
         items: _tabs,
@@ -133,11 +134,18 @@ class _SideRail extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final QxGlass g = context.qx;
+    return Container(
         width: 216,
         decoration: BoxDecoration(
-          color: Brand.surface,
-          border: Border(right: BorderSide(color: Brand.line)),
+          gradient: LinearGradient(
+            colors: <Color>[g.tintStrong, g.tint],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+          border: Border(right: BorderSide(color: g.border)),
+          boxShadow: g.panelShadow,
         ),
         child: SafeArea(
           child: Column(
@@ -214,6 +222,7 @@ class _SideRail extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 class _RailItem extends StatelessWidget {
@@ -223,29 +232,47 @@ class _RailItem extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          decoration: BoxDecoration(
-            color: active ? Brand.accentSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Row(
-            children: <Widget>[
-              Icon(active ? item.activeIcon : item.icon,
-                  size: 19, color: active ? Brand.accent : Brand.sub),
-              SizedBox(width: 12),
-              Text(item.label,
-                  style: TextStyle(
-                      fontSize: 13,
-                      color: active ? Brand.accent : Brand.sub)),
-            ],
-          ),
+  Widget build(BuildContext context) {
+    final QxGlass g = context.qx;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: UiTokens.fast,
+        curve: UiTokens.ease,
+        padding: const EdgeInsets.symmetric(
+            horizontal: UiTokens.s3, vertical: 11),
+        decoration: BoxDecoration(
+          color: active ? Brand.accentSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(UiTokens.rSm),
+          border: Border.all(
+              color: active ? Brand.accent.withOpacity(0.45) : Colors.transparent),
+          boxShadow: active ? g.raisedShadow : null,
         ),
-      );
+        child: Row(
+          children: <Widget>[
+            AnimatedContainer(
+              duration: UiTokens.fast,
+              width: active ? 3 : 0,
+              height: 18,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(UiTokens.rPill),
+                gradient: Brand.goldGradient,
+              ),
+            ),
+            SizedBox(width: active ? 10 : 0),
+            Icon(active ? item.activeIcon : item.icon,
+                size: 19, color: active ? Brand.accent : Brand.sub),
+            const SizedBox(width: UiTokens.s3),
+            Text(item.label,
+                style: TextStyle(
+                    fontSize: UiTokens.t13,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                    color: active ? Brand.accent : Brand.sub)),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _BrandDrawer extends StatelessWidget {

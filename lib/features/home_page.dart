@@ -7,9 +7,11 @@ import '../core/network/api_paths.dart';
 import '../core/network/api_response.dart';
 import '../models/entities.dart';
 import '../shared/widgets.dart';
+import '../shared/ui/cinema.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'generic_page.dart';
+import '../shared/ui/kit.dart';
 
 Future<Map<String, ApiEnvelope>> _load(QixingApi api) async {
   Future<ApiEnvelope> safe(Future<ApiEnvelope> f) async {
@@ -97,7 +99,7 @@ class _HomePageState extends State<HomePage> {
               onTap: () => context.push('/settings')),
         ],
       ),
-      body: api == null
+      body: AmbientBackdrop(child: api == null
           ? ApiErrorView('未连接服务器')
           : RefreshIndicator(
               color: Brand.accent,
@@ -112,7 +114,7 @@ class _HomePageState extends State<HomePage> {
                 builder: (BuildContext c, Map<String, ApiEnvelope> data) =>
                     _HomeBody(data: data, origin: state.origin, state: state),
               ),
-            ),
+            )),
     );
   }
 }
@@ -247,105 +249,13 @@ class _Hero extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) {
-    final String pic = resolveImage(vod.pic, origin);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(18, 14, 18, 6),
-      child: PressScale(
+  Widget build(BuildContext context) => HeroBanner(
+        vod: vod,
+        origin: origin,
+        height: height,
         onTap: () {
           if (vod.id > 0) context.push('/detail/${vod.id}');
         },
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            height: height,
-            width: double.infinity,
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                // 真实海报铺满，不用渐变色块或矢量插画
-                if (pic.isNotEmpty)
-                  Image.network(pic,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                          Container(color: Brand.surfaceHigh))
-                else
-                  Container(color: Brand.surfaceHigh),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: <Color>[
-                        Color(0x00000000),
-                        Color(0x33000000),
-                        Color(0xDD000000),
-                      ],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 24,
-                  right: 24,
-                  bottom: 24,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text('今日主推',
-                          style: TextStyle(
-                              fontSize: 11,
-                              color: Brand.onImage.withOpacity(0.82))),
-                      SizedBox(height: 10),
-                      Text(
-                        vod.name.isEmpty ? AppConfig.appName : vod.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: height > 320 ? 30 : 23,
-                            fontWeight: FontWeight.w500,
-                            color: Brand.onImage,
-                            height: 1.25),
-                      ),
-                      SizedBox(height: 8),
-                      Text(
-                        [vod.typeName, vod.year, vod.area, vod.remarks]
-                            .where((String e) => e.isNotEmpty)
-                            .join('  ·  '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: Brand.onImage.withOpacity(0.78)),
-                      ),
-                      SizedBox(height: 16),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: Brand.accent,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(Icons.play_arrow_rounded,
-                                size: 18, color: Brand.onAccent),
-                            SizedBox(width: 6),
-                            Text('查看详情',
-                                style: TextStyle(
-                                    fontSize: 12.5, color: Brand.onAccent)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+      );
 }
+

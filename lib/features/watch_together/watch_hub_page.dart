@@ -10,6 +10,7 @@ import '../../shared/widgets.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import 'room_client.dart';
+import '../../shared/ui/kit.dart';
 
 /// 一起看入口：创建房间（搜索影片 → 选线路 / 集数）或输入房间码加入。
 class WatchHubPage extends StatefulWidget {
@@ -267,14 +268,14 @@ class _WatchHubPageState extends State<WatchHubPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: BrandTopBar(title: '一起看', showBack: true),
-        body: ListView(
+        body: AmbientBackdrop(child: ListView(
           padding: const EdgeInsets.only(bottom: 30),
           children: <Widget>[
             _intro(),
             _tabSwitch(),
             if (_tab == 0) ..._createBody() else ..._joinBody(),
           ],
-        ),
+        )),
       );
 
   Widget _intro() => Container(

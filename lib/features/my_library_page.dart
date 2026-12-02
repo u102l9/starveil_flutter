@@ -5,6 +5,7 @@ import '../core/network/api_response.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../shared/ui/kit.dart';
 
 enum LibraryKind { favs, history }
 
@@ -191,11 +192,11 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
                 onTap: _clearAll),
         ],
       ),
-      body: RefreshIndicator(
+      body: AmbientBackdrop(child: RefreshIndicator(
         color: Brand.accent,
         onRefresh: _load,
         child: _body(origin),
-      ),
+      )),
     );
   }
 

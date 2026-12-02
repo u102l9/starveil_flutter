@@ -7,6 +7,7 @@ import '../core/platform/capabilities.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../shared/ui/kit.dart';
 
 class LoginPage extends StatefulWidget {
   LoginPage({super.key});
@@ -83,7 +84,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: BrandTopBar(title: '登录', showBack: true),
-        body: Stack(
+        body: AmbientBackdrop(child: Stack(
           children: <Widget>[
             Positioned.fill(
               child: PosterBackdrop(
@@ -192,6 +193,6 @@ class _LoginPageState extends State<LoginPage> {
           ],
             ),
           ],
-        ),
+        )),
       );
 }

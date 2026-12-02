@@ -14,6 +14,7 @@ import '../shared/video_loading.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../shared/ui/kit.dart';
 
 class PlayerPage extends StatefulWidget {
   PlayerPage({
@@ -340,7 +341,7 @@ class _PlayerPageState extends State<PlayerPage>
               ),
           ],
         ),
-        body: isWideDesktop(context)
+        body: AmbientBackdrop(child: isWideDesktop(context)
             ? LayoutBuilder(
                 builder: (BuildContext c, BoxConstraints cs) => Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -354,7 +355,7 @@ class _PlayerPageState extends State<PlayerPage>
                   ],
                 ),
               )
-            : _playerSection(),
+            : _playerSection()),
       );
 
   /// 桌面右侧：明确告诉用户这是「直接播放」，并给出详情页入口。

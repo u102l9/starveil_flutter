@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""影院玻璃设计系统落地门禁（v7.7 双端视觉重构）。
+
+锁死四件事：
+  1. 三层设计系统（kit / cinema / adaptive）存在且被主题注册；
+  2. 所有内容页都接入 AmbientBackdrop + 设计令牌，不再散落硬编码装饰；
+  3. 双端自适应布局标记仍在（宽屏左右 / 窄屏上下、全屏、保活）；
+  4. pubspec 没被偷偷加新依赖 —— 之前 Gradle/Maven 限流已经坑过一次打包，
+     视觉重构坚持纯自绘，不引入任何第三方 UI 包。
+"""
+import sys as _sys
+try:
+    _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    _sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+
+import pathlib
+import re
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+LIB = ROOT / 'lib'
+PASS = FAIL = 0
+
+
+def ok(cond, name):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+        print(f'  PASS  {name}')
+    else:
+        FAIL += 1
+        print(f'  FAIL  {name}')
+
+
+def r(rel):
+    return (ROOT / rel).read_text(encoding='utf-8')
+
+
+def main():
+    print('== 影院玻璃设计系统 / 双端自适应门禁 ==')
+
+    # ---- ① 设计系统三层 ----
+    for f in ('lib/shared/ui/kit.dart', 'lib/shared/ui/cinema.dart',
+              'lib/shared/ui/adaptive.dart'):
+        ok((ROOT / f).exists(), f'设计系统文件存在 {f}')
+
+    kit = r('lib/shared/ui/kit.dart')
+    cinema = r('lib/shared/ui/cinema.dart')
+    adaptive = r('lib/shared/ui/adaptive.dart')
+    ok('class UiTokens' in kit and 'class QxGlass extends ThemeExtension' in kit,
+       'UiTokens + QxGlass ThemeExtension')
+    ok('copyWith({' in kit and 'QxGlass lerp(' in kit and
+       'Color.lerp' in kit,
+       'ThemeExtension 实现 copyWith / lerp（切主题可平滑过渡）')
+    ok('extension QxThemeAccess on BuildContext' in kit and
+       'QxGlass get qx' in kit,
+       'context.qx 读取扩展，带未注册回落')
+    ok('class GlassPanel' in kit and 'class GlassChip' in kit and
+       'class GradientButton' in kit and 'class AmbientBackdrop' in kit and
+       'class Hairline' in kit and 'class SoftSkeleton' in kit,
+       '玻璃面板 / 胶囊 / 渐变按钮 / 氛围底 / 细线 / 微光骨架齐备')
+    ok('BackdropFilter' not in kit.replace('不用 BackdropFilter', ''),
+       '氛围底/玻璃面板不用 BackdropFilter（长列表零额外合成开销）')
+    ok("import 'dart:ui' show ImageFilter;" in r('lib/shared/widgets.dart'),
+       '固定面积顶栏/底栏用真模糊且已正确 import')
+    ok('class HeroBanner' in cinema and 'class ScoreBadge' in cinema and
+       'class CinemaPosterCard' in cinema and
+       'class EmptyStateView' in cinema,
+       '影视专用组件齐备（主视觉 / 评分 / 海报卡 / 空态）')
+    ok('MouseRegion' in cinema and 'AnimatedScale' in cinema,
+       '桌面 hover 抬起反馈（键鼠设备可用性）')
+    ok('class ContentWidth' in adaptive and
+       'class CinemaPageBody' in adaptive and
+       'class AdaptiveSplit' in adaptive,
+       '自适应：内容宽度约束 / 页面外壳 / 双端分栏')
+    ok('PageStorageKey' in adaptive,
+       '窗口尺寸变化时用 PageStorageKey 保留滚动位置')
+    ok('MediaQuery' in adaptive or 'BoxConstraints' in adaptive,
+       '按窗口实际宽度判断，不判断设备类型')
+
+    # ---- ② 主题注册 ----
+    theme = r('lib/theme.dart')
+    ok('buildQxGlass' in theme and
+       'extensions: <ThemeExtension<dynamic>>[glass]' in theme,
+       'buildBrandTheme 注册 QxGlass 扩展')
+    ok('cardTheme:' in theme and 'chipTheme:' in theme and
+       'sliderTheme:' in theme and 'dialogTheme:' in theme and
+       'bottomSheetTheme:' in theme and 'switchTheme:' in theme,
+       '原生控件主题统一（卡片 / Chip / 滑块 / 对话框 / 底栏 / 开关）')
+    ok('UiTokens.t' in theme and 'UiTokens.r' in theme,
+       '主题字阶 / 圆角走统一令牌')
+    # Brand 静态色板保留（旧页面 200+ 处引用不能断）
+    for name in ('bg', 'surface', 'surfaceHigh', 'card', 'text', 'sub',
+                 'faint', 'line', 'danger', 'accent', 'accentSoft',
+                 'onAccent', 'onImage', 'gold', 'goldDeep', 'ink',
+                 'blue', 'hero', 'goldGradient', 'coolGradient',
+                 'posterFade', 'softShadow', 'goldShadow', 'isDark'):
+        ok(re.search(r'static\s+\w+(?:<\w+>)?\s+(?:get\s+)?' + name + r'\b',
+                     theme) is not None or f'get {name} =>' in theme,
+           f'Brand.{name} 仍可用（向后兼容）')
+
+    # ---- ③ 全站复用组件升级，构造签名不变 ----
+    w = r('lib/shared/widgets.dart')
+    ok("import 'ui/kit.dart';" in w, 'widgets.dart 接入设计系统')
+    for cls in ('BrandMark', 'PosterPlaceholder', 'PosterImage', 'TagChip',
+                'VodCard', 'VodGrid', 'SectionHeader', 'SoftCard',
+                'GoldButton', 'LoadingView', 'EmptyState', 'ApiErrorView',
+                'BrandTopBar', 'BarIcon', 'GlassBottomNav', 'InfoPill',
+                'SoftButton', 'PressScale', 'PosterRail', 'PosterBackdrop'):
+        ok(f'class {cls} ' in w or f'class {cls} extends' in w,
+           f'全站复用组件 {cls} 保留')
+    ok('MouseRegion' in w and 'AnimatedContainer' in w,
+       'VodCard 桌面 hover / 移动端点按反馈')
+    ok('GlassPanel(' in w, 'SoftCard 委托玻璃面板')
+    ok('PageStorageKey' in w, 'VodGrid 保留滚动位置')
+
+    # ---- ④ 所有页面都接入设计系统 ----
+    pages = sorted((LIB / 'features').rglob('*.dart'))
+    no_import, no_backdrop = [], []
+    for f in pages:
+        rel = str(f.relative_to(ROOT))
+        t = f.read_text(encoding='utf-8')
+        # 状态/数据类不渲染 UI，跳过
+        if f.name in ('room_client.dart', 'room_player_host.dart',
+                       'generic_page.dart'):
+            continue
+        if 'ui/kit.dart' not in t:
+            no_import.append(rel)
+        if 'AmbientBackdrop(' not in t and f.name != 'notice_dialog.dart':
+            no_backdrop.append(rel)
+    ok(not no_import, f'所有 UI 页面 import 设计系统（缺 {no_import}）')
+    ok(not no_backdrop, f'所有 UI 页面接氛围底（缺 {no_backdrop}）')
+    ok(len(pages) >= 20, f'覆盖页面数 {len(pages)}')
+
+    # ---- ⑤ 重点页面深度改造 ----
+    home = r('lib/features/home_page.dart')
+    ok('HeroBanner(' in home and "import '../shared/ui/cinema.dart';" in home,
+       '首页主视觉换成 HeroBanner')
+    shell = r('lib/features/shell.dart')
+    ok('QxGlass g = context.qx' in shell and 'g.tintStrong' in shell and
+       'g.panelShadow' in shell,
+       '桌面侧栏玻璃化')
+    dp = r('lib/features/detail_page.dart')
+    ok('c.qx.tintStrong' in dp and 'Hairline(vertical: true)' in dp,
+       '详情页桌面右侧玻璃面板 + 细高光分隔')
+    wrp = r('lib/features/watch_together/watch_room_page.dart')
+    ok('c.qx.tintStrong' in wrp and 'Hairline(vertical: true)' in wrp,
+       '一起看桌面右侧玻璃面板 + 细高光分隔')
+
+    # ---- ⑥ 双端自适应 / 功能标记未被视觉重构破坏 ----
+    resp = r('lib/shared/responsive.dart')
+    ok('isWideDesktop' in resp and 'desktopLeftWidth' in resp and
+       'desktopRoomSideWidth' in resp,
+       '宽屏判定与左右宽度工具保留')
+    ok('_desktopBody()' in dp and '_mobileBody()' in dp and
+       'RoomPaneLayout.fill' in wrp,
+       '桌面左右 / 手机上下 / 房间 fill 布局保留')
+    ok('Positioned.fill(child: _videoLayer(origin, poster))' in
+       r('lib/features/watch_together/room_player.dart'),
+       '视频铺满容器，不再只露一角')
+    ok('RoomPlayerHost.instance.pause()' in
+       r('lib/features/watch_together/room_player.dart'),
+       '一起看播放器跨页保活未破坏')
+    ok('allow_seek' in r('server/qxysapi/src/Watch/RoomStore.php') and
+       'permission_changed' in r('server/qxysapi/ws/room_server.php'),
+       '房主进度权限双通道未破坏')
+
+    # ---- ⑦ 零新增依赖（打包稳定性红线）----
+    pub = r('pubspec.yaml')
+    deps = re.findall(r'^  ([a-z_]+):', pub, re.M)
+    # 基线：Flutter 3.24.5 兼容钉子也算原有依赖，不是本次视觉重构新加的。
+    allowed = {'flutter', 'dio', 'shared_preferences', 'go_router',
+               'provider', 'cached_network_image', 'media_kit',
+               'media_kit_video', 'media_kit_libs_video',
+               'url_launcher', 'path_provider', 'intl', 'sdk',
+               'cupertino_icons', 'flutter_localizations',
+               'flutter_lints', 'package_info_plus',
+               'screen_brightness_android'}
+    extra = [d for d in deps if d not in allowed]
+    ok(not extra, f'pubspec 零新增 UI/特效依赖（多出 {extra}）')
+    ok('hux' not in pub and 'shadcn' not in pub and
+       'getwidget' not in pub and 'liquid_glass' not in pub and
+       'flutter_ui_collection' not in pub,
+       '未引入参考仓库的第三方组件包（纯自绘）')
+
+    # ---- ⑧ CI 接入 ----
+    wf = r('.github/workflows/build.yml')
+    ok(wf.count('tools/test_ui_design.py') == 2,
+       '两个 job 都跑设计系统门禁')
+    mf = r('tools/overlay_manifest.txt')
+    for f in ('lib/shared/ui/kit.dart', 'lib/shared/ui/cinema.dart',
+              'lib/shared/ui/adaptive.dart', 'lib/theme.dart',
+              'lib/shared/widgets.dart', 'tools/test_ui_design.py'):
+        ok(f in mf, f'overlay_manifest 登记 {f}')
+
+    print(f'\n结果: {PASS} 通过 / {FAIL} 失败')
+    return 0 if FAIL == 0 else 1
+
+
+if __name__ == '__main__':
+    _sys.exit(main())

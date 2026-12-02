@@ -9,6 +9,7 @@ import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'generic_page.dart';
+import '../shared/ui/kit.dart';
 
 /// 「我的」只放身份与几个高频入口，不再把全站功能堆在这一页。
 /// 外观、公告、关于都收进设置；本页只保留身份、片单与两个独立大入口。
@@ -21,7 +22,7 @@ class UserPage extends StatelessWidget {
     final api = state.api;
     return Scaffold(
       appBar: BrandTopBar(title: '我的'),
-      body: api == null
+      body: AmbientBackdrop(child: api == null
           ? ApiErrorView('未连接服务器')
           : AsyncList<ApiEnvelope>(
               // 登录/登出才重新拉资料；切 Tab、切主题都不重载。
@@ -29,7 +30,7 @@ class UserPage extends StatelessWidget {
               loader: () => _safeUser(api),
               builder: (BuildContext c, ApiEnvelope env) =>
                   _Menu(env: env, state: state),
-            ),
+            )),
     );
   }
 

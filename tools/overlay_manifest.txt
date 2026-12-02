@@ -1,54 +1,72 @@
 # 覆盖包文件清单（单一事实源）
 # 生成包、完整性测试都读这一份。以 # 开头的是注释，空行忽略。
+# 说明 / 自检结果 / 日志一律不进包（v7.7 起由 make_release.py 保证）。
 # ---------------------------------------------------------------------------
 # 客户端 Dart
-pubspec.yaml
 lib/app.dart
 lib/core/config/app_prefs.dart
 lib/core/network/api_client.dart
 lib/core/network/api_paths.dart
+lib/features/browse_page.dart
 lib/features/detail_page.dart
-lib/features/player_page.dart
-lib/features/task_page.dart
-lib/features/settings_page.dart
-lib/features/user_page.dart
+lib/features/feedback_page.dart
+lib/features/home_page.dart
+lib/features/legal_page.dart
+lib/features/login_page.dart
 lib/features/my_library_page.dart
+lib/features/player_page.dart
+lib/features/search_page.dart
+lib/features/settings_page.dart
+lib/features/shell.dart
+lib/features/splash_page.dart
+lib/features/task_page.dart
+lib/features/urge_page.dart
+lib/features/user_page.dart
 lib/features/watch_together/room_client.dart
 lib/features/watch_together/room_player.dart
+lib/features/watch_together/room_player_host.dart
 lib/features/watch_together/watch_hub_page.dart
 lib/features/watch_together/watch_room_page.dart
-lib/features/watch_together/room_player_host.dart
 lib/shared/player_seek_gesture.dart
+lib/shared/ui/kit.dart
+lib/shared/ui/cinema.dart
+lib/shared/ui/adaptive.dart
 lib/shared/responsive.dart
 lib/shared/video_loading.dart
+lib/shared/widgets.dart
+lib/theme.dart
+pubspec.yaml
 # 后端 PHP
-server/qxysapi/src/Kernel.php
-server/qxysapi/src/Controller/WatchController.php
-server/qxysapi/src/Watch/RoomStore.php
-server/qxysapi/src/Support/PlaySourceConfig.php
 server/qxysapi/src/Admin/Page/PlaySourcesPage.php
+server/qxysapi/src/Controller/WatchController.php
+server/qxysapi/src/Kernel.php
 server/qxysapi/src/Repo/Vods.php
-server/qxysapi/ws/room_server.php
+server/qxysapi/src/Support/PlaySourceConfig.php
+server/qxysapi/src/Watch/RoomStore.php
 server/qxysapi/tests/room_store_test.php
+server/qxysapi/ws/room_server.php
 # 构建 / CI
+.github/workflows/build.yml
 ci/android/app/src/main/AndroidManifest.xml
+ci/build_apk_with_retry.sh
 ci/patch_android.py
 ci/patch_kotlin.py
-ci/build_apk_with_retry.sh
-.github/workflows/build.yml
 # 自检工具
 tools/check_dart.py
 tools/check_dart_syntax.py
 tools/check_features.py
+tools/fixtures/watch_real_responses.json
+tools/overlay_manifest.txt
 tools/test_analyze_gate.py
 tools/test_android_patch.py
-tools/test_gradle_429_retry.py
 tools/test_desktop_room.py
+tools/test_ui_design.py
+tools/test_gradle_429_retry.py
 tools/test_seek_gesture.py
 tools/test_syntax_gate.py
 tools/test_watch_flow.py
 tools/test_windows_encoding.py
-tools/fixtures/watch_real_responses.json
 tools/video_loading_state_test.py
 tools/watch_protocol_test.py
-tools/overlay_manifest.txt
+# 本轮双端视觉重构新增/修改（自动补齐）
+lib/features/notice_dialog.dart

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/config/app_prefs.dart';
 import '../shared/widgets.dart';
+import '../shared/ui/kit.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 
@@ -65,9 +66,10 @@ class NoticeDialog {
       barrierDismissible: force ? false : true,
       builder: (BuildContext c) => StatefulBuilder(
         builder: (BuildContext c2, StateSetter setLocal) => Dialog(
-          backgroundColor: Brand.surface,
+          backgroundColor: c2.qx.tintStrong,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14)),
+              borderRadius: BorderRadius.circular(UiTokens.rXl),
+              side: BorderSide(color: c2.qx.border)),
           child: Padding(
             padding: EdgeInsets.fromLTRB(22, 22, 22, 18),
             child: Column(
@@ -76,8 +78,8 @@ class NoticeDialog {
               children: <Widget>[
                 Text(title,
                     style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
+                        fontSize: UiTokens.t17,
+                        fontWeight: FontWeight.w600,
                         color: Brand.text)),
                 SizedBox(height: 14),
                 ConstrainedBox(
@@ -85,7 +87,7 @@ class NoticeDialog {
                   child: SingleChildScrollView(
                     child: Text(content,
                         style: TextStyle(
-                            fontSize: 13.5, color: Brand.sub, height: 1.75)),
+                            fontSize: UiTokens.t14, color: Brand.sub, height: 1.75)),
                   ),
                 ),
                 SizedBox(height: 18),

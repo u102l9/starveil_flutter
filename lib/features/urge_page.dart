@@ -5,6 +5,7 @@ import '../core/network/api_response.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../shared/ui/kit.dart';
 
 /// 催更：可带影片（从播放页跳进来自动填好），也可手动写片名；
 /// 提交落到 v1.gbook/urge，下面列出最近催更，不是一句 toast 了事。
@@ -87,7 +88,7 @@ class _UrgePageState extends State<UrgePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: BrandTopBar(title: '催更', showBack: true),
-        body: ListView(
+        body: AmbientBackdrop(child: ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: <Widget>[
             _target(),
@@ -95,7 +96,7 @@ class _UrgePageState extends State<UrgePage> {
             _section(),
             _list(),
           ],
-        ),
+        )),
       );
 
   Widget _target() => Container(

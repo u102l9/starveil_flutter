@@ -7,6 +7,7 @@ import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'generic_page.dart';
+import '../shared/ui/kit.dart';
 
 /// 搜索入口：热词 / 历史 -> 进统一的分页浏览页。
 /// 结果页带分页与年份、地区、语言筛选，不再是一次取默认条数就截断。
@@ -63,7 +64,7 @@ class _SearchPageState extends State<SearchPage> {
 
     return Scaffold(
       appBar: BrandTopBar(title: '找片子', showBack: true),
-      body: Column(
+      body: AmbientBackdrop(child: Column(
         children: <Widget>[
           Padding(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
@@ -146,7 +147,7 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }

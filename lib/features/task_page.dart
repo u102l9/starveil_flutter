@@ -5,6 +5,7 @@ import '../core/network/api_response.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../shared/ui/kit.dart';
 
 /// 签到 / 每日任务。
 ///
@@ -133,7 +134,7 @@ class _TaskPageState extends State<TaskPage> {
     context.watch<AppState>();
     return Scaffold(
       appBar: BrandTopBar(title: '签到任务', showBack: true),
-      body: RefreshIndicator(
+      body: AmbientBackdrop(child: RefreshIndicator(
         onRefresh: _load,
         color: Brand.accent,
         child: ListView(
@@ -143,7 +144,7 @@ class _TaskPageState extends State<TaskPage> {
             if (!_state.isLoggedIn) ..._guest() else ..._content(),
           ],
         ),
-      ),
+      )),
     );
   }
 

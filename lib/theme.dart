@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/config/app_prefs.dart';
+import 'shared/ui/kit.dart' show UiTokens, buildQxGlass;
 
 /// 外观偏好。
 enum ThemeModePref { system, light, dark }
@@ -249,6 +250,7 @@ class ThemeState extends ChangeNotifier {
 
 ThemeData buildBrandTheme() {
   final Palette p = Brand.p;
+  final QxGlass glass = buildQxGlass();
   final ColorScheme scheme = (p.isDark ? ColorScheme.dark() : ColorScheme.light()).copyWith(
     primary: p.accent,
     onPrimary: p.onAccent,
@@ -258,6 +260,7 @@ ThemeData buildBrandTheme() {
     onSurface: p.text,
     error: p.danger,
     onError: Colors.white,
+    outline: glass.border,
   );
   return ThemeData(
     useMaterial3: true,
@@ -266,56 +269,154 @@ ThemeData buildBrandTheme() {
     scaffoldBackgroundColor: p.bg,
     canvasColor: p.bg,
     dividerColor: p.line,
+    // 影院玻璃主题扩展：页面用 context.qx 读取玻璃层 / 光晕 / 层级阴影。
+    // 用 ThemeExtension 而不是全局静态色，切深浅 / 强调色时能平滑过渡。
+    extensions: <ThemeExtension<dynamic>>[glass],
     iconTheme: IconThemeData(color: p.sub, size: 20),
     appBarTheme: AppBarTheme(
-      backgroundColor: p.bg,
+      backgroundColor: p.bg.withOpacity(0.82),
       foregroundColor: p.text,
       elevation: 0,
+      scrolledUnderElevation: 0,
       centerTitle: false,
       iconTheme: IconThemeData(color: p.text),
       titleTextStyle: TextStyle(
-          color: p.text, fontSize: 17, fontWeight: FontWeight.w500),
+          color: p.text,
+          fontSize: UiTokens.t17,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2),
     ),
     textTheme: TextTheme(
-      bodyLarge: TextStyle(color: p.text, fontSize: 15, height: 1.6),
-      bodyMedium: TextStyle(color: p.text, fontSize: 14, height: 1.6),
-      bodySmall: TextStyle(color: p.sub, fontSize: 12, height: 1.6),
-      titleMedium:
-          TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w500),
-      titleLarge:
-          TextStyle(color: p.text, fontSize: 20, fontWeight: FontWeight.w500),
+      displaySmall: TextStyle(
+          color: p.text, fontSize: UiTokens.t32, fontWeight: FontWeight.w700),
+      headlineSmall: TextStyle(
+          color: p.text, fontSize: UiTokens.t26, fontWeight: FontWeight.w700),
+      titleLarge: TextStyle(
+          color: p.text, fontSize: UiTokens.t20, fontWeight: FontWeight.w600),
+      titleMedium: TextStyle(
+          color: p.text, fontSize: UiTokens.t17, fontWeight: FontWeight.w600),
+      titleSmall: TextStyle(
+          color: p.text, fontSize: UiTokens.t14, fontWeight: FontWeight.w600),
+      bodyLarge:
+          TextStyle(color: p.text, fontSize: UiTokens.t15, height: 1.6),
+      bodyMedium:
+          TextStyle(color: p.text, fontSize: UiTokens.t14, height: 1.6),
+      bodySmall:
+          TextStyle(color: p.sub, fontSize: UiTokens.t12, height: 1.6),
+      labelLarge: TextStyle(
+          color: p.text,
+          fontSize: UiTokens.t14,
+          fontWeight: FontWeight.w600),
+      labelMedium: TextStyle(
+          color: p.sub,
+          fontSize: UiTokens.t12,
+          fontWeight: FontWeight.w500),
+      labelSmall: TextStyle(color: p.faint, fontSize: UiTokens.t11),
+    ),
+    cardTheme: CardTheme(
+      color: glass.tint,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(UiTokens.rLg),
+        side: BorderSide(color: glass.border),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: glass.tint,
+      selectedColor: p.accentSoft,
+      labelStyle: TextStyle(color: p.text, fontSize: UiTokens.t12),
+      secondaryLabelStyle:
+          TextStyle(color: p.accent, fontSize: UiTokens.t12),
+      side: BorderSide(color: glass.border),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(UiTokens.rPill)),
+      padding: const EdgeInsets.symmetric(
+          horizontal: UiTokens.s3, vertical: 6),
+    ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: p.accent,
+      inactiveTrackColor: glass.tintStrong,
+      thumbColor: p.accent,
+      overlayColor: p.accent.withOpacity(0.14),
+      trackHeight: 3,
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith<Color>((Set<WidgetState> s) =>
+          s.contains(WidgetState.selected) ? p.accent : p.faint),
+      trackColor: WidgetStateProperty.resolveWith<Color>((Set<WidgetState> s) =>
+          s.contains(WidgetState.selected)
+              ? p.accent.withOpacity(0.42)
+              : glass.tintStrong),
+    ),
+    dialogTheme: DialogTheme(
+      backgroundColor: glass.tintStrong,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(UiTokens.rXl),
+        side: BorderSide(color: glass.border),
+      ),
+      titleTextStyle: TextStyle(
+          color: p.text, fontSize: UiTokens.t17, fontWeight: FontWeight.w600),
+      contentTextStyle:
+          TextStyle(color: p.sub, fontSize: UiTokens.t13, height: 1.6),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: glass.tintStrong,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+            top: Radius.circular(UiTokens.rXl)),
+      ),
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: p.sub,
+      textColor: p.text,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(UiTokens.rSm)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: p.surfaceHigh,
-      hintStyle: TextStyle(color: p.faint, fontSize: 14),
-      labelStyle: TextStyle(color: p.sub, fontSize: 14),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      fillColor: glass.tint,
+      hintStyle: TextStyle(color: p.faint, fontSize: UiTokens.t14),
+      labelStyle: TextStyle(color: p.sub, fontSize: UiTokens.t14),
+      contentPadding: const EdgeInsets.symmetric(
+          horizontal: UiTokens.s4, vertical: UiTokens.s4),
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+          borderRadius: BorderRadius.circular(UiTokens.rSm),
+          borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: p.line)),
+          borderRadius: BorderRadius.circular(UiTokens.rSm),
+          borderSide: BorderSide(color: glass.border)),
       focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: p.accent, width: 1.2)),
+          borderRadius: BorderRadius.circular(UiTokens.rSm),
+          borderSide: BorderSide(color: p.accent, width: 1.4)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: p.accent,
         foregroundColor: p.onAccent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(UiTokens.rSm)),
+        padding: const EdgeInsets.symmetric(
+            vertical: UiTokens.s4, horizontal: UiTokens.s5),
+        textStyle: TextStyle(
+            fontSize: UiTokens.t14, fontWeight: FontWeight.w600),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: p.surfaceHigh,
-      contentTextStyle: TextStyle(color: p.text, fontSize: 13),
+      backgroundColor: glass.tintStrong,
+      contentTextStyle:
+          TextStyle(color: p.text, fontSize: UiTokens.t13),
       behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(UiTokens.rSm),
+        side: BorderSide(color: glass.border),
+      ),
     ),
-    dividerTheme: DividerThemeData(color: p.line, thickness: 0.7, space: 1),
+    dividerTheme:
+        DividerThemeData(color: glass.hairline, thickness: 0.7, space: 1),
     progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: p.accent, linearTrackColor: p.surfaceHigh),
+        color: p.accent, linearTrackColor: glass.tintStrong),
   );
 }

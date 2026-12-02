@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../shared/ui/kit.dart';
 
 /// 用户协议 / 隐私政策。
 ///
@@ -25,7 +26,7 @@ class LegalPage extends StatelessWidget {
     final String title = _isPrivacy ? '隐私政策' : '用户协议';
     return Scaffold(
       appBar: BrandTopBar(title: title, subtitle: 'LEGAL', showBack: true),
-      body: ListView(
+      body: AmbientBackdrop(child: ListView(
         padding: EdgeInsets.fromLTRB(18, 20, 18, 36),
         children: <Widget>[
           SoftCard(
@@ -66,7 +67,7 @@ class LegalPage extends StatelessWidget {
             ),
           ],
         ],
-      ),
+      )),
     );
   }
 
