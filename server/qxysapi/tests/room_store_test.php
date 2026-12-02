@@ -314,15 +314,17 @@ $h = $pStore->history($pCode);
 ok(($h['anchor']['time'] ?? -1) == 55.0,
     '开放后成员提交的锚点被正常采纳');
 
+// since=0 会把历史事件一并补发（里面可能含上一次的 joined），
+// 必须用 lastMsg 取本次生成的 joined，否则会读到旧帧里的旧权限。
 $r = poll($pStore, 'pNew', $pCode,
     [['t' => 'join', 'code' => $pCode, 'name' => '新观众']]);
-$j = findMsg($r, 'joined');
+$j = lastMsg($r, 'joined');
 ok(($j['allow_seek'] ?? null) === true, 'joined 下发当前进度权限');
 poll($pStore, 'pOwner', $pCode,
     [['t' => 'set_permission', 'allow_seek' => false]], 0);
 $r = poll($pStore, 'pNew', $pCode,
     [['t' => 'join', 'code' => $pCode, 'name' => '新观众']]);
-$j = findMsg($r, 'joined');
+$j = lastMsg($r, 'joined');
 ok(($j['allow_seek'] ?? null) === false, '重新加入时拿到最新的锁定权限');
 poll($pStore, 'pOwner', $pCode, [['t' => 'close']], 0);
 

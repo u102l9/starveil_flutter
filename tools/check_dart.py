@@ -253,7 +253,20 @@ for f, s in clean.items():
         if not re.search(r"\b" + m.group(1) + r"\s*\(", prefs):
             errors.append(f"{f.relative_to(ROOT)}: AppPrefs.{m.group(1)} 未定义")
 
-# 6) 重复类 / 非常量默认值
+# 6) 日志3 回归：使用 context.push / go / replace 的文件必须 import go_router。
+#    tree-sitter 只做语法解析，抓不到「方法未定义」这类类型错误；
+#    CI 的 dart analyze 能抓到，但那时已经耗了几分钟且 Windows / Android
+#    表现不同（日志3 里 Windows 挂在 analyze、Android 连编译都没开始）。
+#    这里在几秒的自检阶段直接拦住，避免再出一个「本地全绿、CI 挂」。
+for f, s in clean.items():
+    if re.search(r"\bcontext\.(push|go|replace)\s*\(", s):
+        if "go_router/go_router.dart" not in texts[f]:
+            errors.append(
+                f"{f.relative_to(ROOT)}: 用了 context.push/go/replace "
+                f"但没 import package:go_router/go_router.dart"
+            )
+
+# 7) 重复类 / 非常量默认值
 import collections
 for f, s in clean.items():
     for name, cnt in collections.Counter(re.findall(r"^class (\w+)", s, flags=re.M)).items():

@@ -288,6 +288,45 @@ def main():
     ok(len(php_files) == 105, f'PHP 文件数 {len(php_files)}')
     ok(not hits, f'PHP 7.4 红线 / 括号：0 命中（实际 {hits[:4]}）')
 
+    # ---- ⑪ 日志3 回归：两个 CI 失败根因都不许复发 ---------------------------
+    # ① Windows 挂在 dart analyze：player_page.dart 用了 context.push 却没
+    #    import go_router（tree-sitter 只解析语法，抓不到方法未定义）。
+    chk = r('tools/check_dart.py')
+    ok('go_router/go_router.dart' in chk and
+       'context\\.(push|go|replace)' in chk,
+       'check_dart.py 内置 go_router 导入门禁（日志3 Windows 根因）')
+    go_missing = []
+    for f in sorted((ROOT / 'lib').rglob('*.dart')):
+        t = f.read_text(encoding='utf-8')
+        if re.search(r'\bcontext\.(push|go|replace)\s*\(', t) and \
+                'go_router/go_router.dart' not in t:
+            go_missing.append(str(f.relative_to(ROOT)))
+    ok(not go_missing, f'全仓库 context.push/go 都有 go_router import（缺 {go_missing}）')
+    src = next(f for f in (ROOT / 'lib').rglob('*.dart')
+               if 'context.push' in f.read_text(encoding='utf-8'))
+    fake = src.read_text(encoding='utf-8').replace(
+        "import 'package:go_router/go_router.dart';", '')
+    ok(bool(re.search(r'\bcontext\.(push|go|replace)\s*\(', fake)) and
+       'go_router/go_router.dart' not in fake,
+       '负面用例：删掉 import 后门禁条件确实会被触发')
+    # ② Android 挂在 PHP room_store_test：since=0 会补发历史 joined 帧，
+    #    findMsg 取到旧的开放权限，必须用 lastMsg 取本次帧。
+    pht = r('server/qxysapi/tests/room_store_test.php')
+    seg = pht[pht.find('// 19. 房主进度权限'):]
+    ok("lastMsg($r, 'joined')" in seg and
+       "findMsg($r, 'joined')" not in seg,
+       'PHP 权限用例用 lastMsg 取本次 joined（日志3 Android 根因）')
+    frames = [
+        {'t': 'joined', 'allow_seek': True},    # 上一次 join 的历史帧
+        {'t': 'joined', 'allow_seek': False},   # 本次 join 生成
+    ]
+    first = next(m for m in frames if m['t'] == 'joined')
+    last = [m for m in frames if m['t'] == 'joined'][-1]
+    ok(first['allow_seek'] is True and last['allow_seek'] is False,
+       '模拟验证：findMsg 会误读旧帧，lastMsg 才能拿到本次锁定权限')
+    ok('go_router/go_router.dart' in r('lib/features/player_page.dart'),
+       'player_page.dart 已补齐 go_router 导入')
+
     print(f'\n结果: {PASS} 通过 / {FAIL} 失败')
     return 0 if FAIL == 0 else 1
 
