@@ -759,13 +759,7 @@ class _MovieBodyState extends State<_MovieBody>
               const Hairline(vertical: true),
               Expanded(
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: <Color>[c.qx.tintStrong, c.qx.tint],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
+                  decoration: BoxDecoration(color: c.qx.tintStrong),
                   child: Column(
                     children: <Widget>[
                       _tabs(),

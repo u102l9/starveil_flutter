@@ -222,13 +222,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
             SizedBox(
               width: desktopRoomSideWidth(cs.maxWidth),
               child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: <Color>[c.qx.tintStrong, c.qx.tint],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
+                decoration: BoxDecoration(color: c.qx.tintStrong),
                 child: Column(
                   children: <Widget>[
                     _statusBar(s),

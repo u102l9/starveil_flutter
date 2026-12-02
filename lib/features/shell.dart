@@ -139,12 +139,8 @@ class _SideRail extends StatelessWidget {
     return Container(
         width: 216,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: <Color>[g.tintStrong, g.tint],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-          border: Border(right: BorderSide(color: g.border)),
+          color: g.tintStrong,
+          border: Border(right: BorderSide(color: g.border, width: 0.8)),
           boxShadow: g.panelShadow,
         ),
         child: SafeArea(
@@ -163,8 +159,9 @@ class _SideRail extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
+                              fontSize: UiTokens.t15,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.2,
                               color: Brand.text)),
                     ),
                   ],
@@ -233,7 +230,6 @@ class _RailItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -244,9 +240,6 @@ class _RailItem extends StatelessWidget {
         decoration: BoxDecoration(
           color: active ? Brand.accentSoft : Colors.transparent,
           borderRadius: BorderRadius.circular(UiTokens.rSm),
-          border: Border.all(
-              color: active ? Brand.accent.withOpacity(0.45) : Colors.transparent),
-          boxShadow: active ? g.raisedShadow : null,
         ),
         child: Row(
           children: <Widget>[
@@ -255,8 +248,8 @@ class _RailItem extends StatelessWidget {
               width: active ? 3 : 0,
               height: 18,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(UiTokens.rPill),
-                gradient: Brand.goldGradient,
+                color: Brand.accent,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
             SizedBox(width: active ? 10 : 0),

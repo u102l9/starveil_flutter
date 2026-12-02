@@ -16,8 +16,8 @@ except Exception:
     pass
 
 import collections
-import os
 import pathlib
+import posixpath
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -58,7 +58,15 @@ def undefined_symbols(texts):
     tree-sitter 只解析语法，抓不到类型错误；日志3 的 context.push、
     日志2 的 ScoreBadge / Adaptive / QxGlass 都是这样漏到 CI 的。
     Dart 的 import 不传递、show 只放行列出的符号，所以这个检查是可靠的。
+
+    Windows runner 上 `str(Path.relative_to())` 会是 `lib\\theme.dart`，
+    而 Dart 源码里的 import 永远是正斜杠。这里把所有 key 统一成 posix，
+    否则 import 解析全落空（Linux 本地全绿、Windows 挂）。
     """
+    # 统一成 posix：既接受调用方给的 Windows 风格 key，也让内部
+    # posixpath 计算出的 target 一定命中 defs 的 key。
+    norm = lambda p: str(p).replace('\\', '/')
+    texts = {norm(p): t for p, t in texts.items()}
     clean = {p: strip_cs(t) for p, t in texts.items()}
     defs = collections.defaultdict(set)
     for p, t in clean.items():
@@ -79,7 +87,8 @@ def undefined_symbols(texts):
             path, tail = m.group(1), m.group(2)
             if path.startswith(('package:', 'dart:')):
                 continue
-            target = os.path.normpath(os.path.join(os.path.dirname(p), path))
+            target = posixpath.normpath(
+                posixpath.join(posixpath.dirname(p), path))
             show = None
             hide = set()
             sm = re.search(r'show\s+([^;]+)', tail)
@@ -280,11 +289,31 @@ def main():
     # 根因是推上去的 theme.dart / widgets.dart 是没覆盖全的旧版本。
     # 本地 13 个自检 + tree-sitter 全是语法级，抓不到类型错误，
     # 所以这里在构建前自检里把同类问题直接拦住。
-    dart = {str(f.relative_to(ROOT)): f.read_text(encoding='utf-8')
+    # 用 as_posix()：Windows 上 str() 会给出 lib\theme.dart，
+    # 后面所有硬编码 key 都是正斜杠，不统一就 KeyError（日志 Windows EXE 打包日志1）。
+    dart = {f.relative_to(ROOT).as_posix(): f.read_text(encoding='utf-8')
             for f in sorted(LIB.rglob('*.dart'))}
+    ok(all('\\' not in k for k in dart),
+       'Dart 文件 key 统一 posix 分隔符（Windows runner 不炸）')
     probs = undefined_symbols(dart)
     ok(not probs, f'全仓库 {len(dart)} 个 Dart 文件无「引用了但没 import / '
        f'show 漏」的项目符号（问题 {probs[:5]}）')
+
+    # 模拟 Windows runner：pathlib 返回反斜杠 key。门禁必须既不崩、也不误报，
+    # 且三个负面用例照样能构造（本地 Linux 全绿不算数，得在这边先验证）。
+    win_dart = {k.replace('/', '\\'): v for k, v in dart.items()}
+    try:
+        win_probs = undefined_symbols(win_dart)
+        ok(not win_probs,
+           f'模拟 Windows 反斜杠路径：门禁不崩且不误报（问题 {win_probs[:3]}）')
+        win_bad = dict(win_dart)
+        win_bad[r'lib\theme.dart'] = win_dart[r'lib\theme.dart'].replace(
+            'show UiTokens, QxGlass, buildQxGlass;',
+            'show UiTokens, buildQxGlass;')
+        ok(any(s == 'QxGlass' for _, s in undefined_symbols(win_bad)),
+           '模拟 Windows 反斜杠路径：负面用例仍能抓到漏 import')
+    except Exception as e:
+        ok(False, f'模拟 Windows 反斜杠路径不崩（{type(e).__name__}: {e}）')
 
     # 负面用例：把修复逐个人为撤销，门禁必须能抓到（证明不是恒真断言）。
     bad1 = dict(dart)

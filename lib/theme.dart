@@ -108,20 +108,14 @@ Palette buildPalette(bool dark, AccentPreset preset) {
       onAccent: onAccent,
       onImage: Colors.white,
       hero: const LinearGradient(
-        colors: <Color>[Color(0xFFEDEBE5), Color(0xFFF7F6F3)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+        colors: <Color>[Color(0xFFF7F6F3), Color(0xFFF7F6F3)],
       ),
       goldGradient: LinearGradient(colors: <Color>[accent, accent]),
       coolGradient: const LinearGradient(
-        colors: <Color>[Color(0xFFE8E7E3), Color(0xFFF2F1ED)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+        colors: <Color>[Color(0xFFF0EFEC), Color(0xFFF0EFEC)],
       ),
       posterFade: Palette._posterFade,
-      softShadow: const <BoxShadow>[
-        BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2)),
-      ],
+      softShadow: const <BoxShadow>[],
       goldShadow: const <BoxShadow>[],
     );
   }
@@ -141,20 +135,14 @@ Palette buildPalette(bool dark, AccentPreset preset) {
     onAccent: onAccent,
     onImage: Colors.white,
     hero: const LinearGradient(
-      colors: <Color>[Color(0xFF15181E), Color(0xFF101318)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
+      colors: <Color>[Color(0xFF15181E), Color(0xFF15181E)],
     ),
     goldGradient: LinearGradient(colors: <Color>[accent, accent]),
     coolGradient: const LinearGradient(
-      colors: <Color>[Color(0xFF20242C), Color(0xFF171A20)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
+      colors: <Color>[Color(0xFF1C2027), Color(0xFF1C2027)],
     ),
     posterFade: Palette._posterFade,
-    softShadow: const <BoxShadow>[
-      BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4)),
-    ],
+    softShadow: const <BoxShadow>[],
     goldShadow: const <BoxShadow>[],
   );
 }
@@ -269,12 +257,12 @@ ThemeData buildBrandTheme() {
     scaffoldBackgroundColor: p.bg,
     canvasColor: p.bg,
     dividerColor: p.line,
-    // 影院玻璃主题扩展：页面用 context.qx 读取玻璃层 / 光晕 / 层级阴影。
+    // 中性面板主题扩展：页面用 context.qx 读取实色 / 细线。
     // 用 ThemeExtension 而不是全局静态色，切深浅 / 强调色时能平滑过渡。
     extensions: <ThemeExtension<dynamic>>[glass],
     iconTheme: IconThemeData(color: p.sub, size: 20),
     appBarTheme: AppBarTheme(
-      backgroundColor: p.bg.withOpacity(0.82),
+      backgroundColor: p.bg,
       foregroundColor: p.text,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -292,9 +280,9 @@ ThemeData buildBrandTheme() {
       headlineSmall: TextStyle(
           color: p.text, fontSize: UiTokens.t26, fontWeight: FontWeight.w700),
       titleLarge: TextStyle(
-          color: p.text, fontSize: UiTokens.t20, fontWeight: FontWeight.w600),
+          color: p.text, fontSize: UiTokens.t20, fontWeight: FontWeight.w700),
       titleMedium: TextStyle(
-          color: p.text, fontSize: UiTokens.t17, fontWeight: FontWeight.w600),
+          color: p.text, fontSize: UiTokens.t17, fontWeight: FontWeight.w700),
       titleSmall: TextStyle(
           color: p.text, fontSize: UiTokens.t14, fontWeight: FontWeight.w600),
       bodyLarge:
@@ -318,7 +306,7 @@ ThemeData buildBrandTheme() {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(UiTokens.rLg),
+        borderRadius: BorderRadius.circular(UiTokens.rMd),
         side: BorderSide(color: glass.border),
       ),
     ),
@@ -330,7 +318,7 @@ ThemeData buildBrandTheme() {
           TextStyle(color: p.accent, fontSize: UiTokens.t12),
       side: BorderSide(color: glass.border),
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UiTokens.rPill)),
+          borderRadius: BorderRadius.circular(UiTokens.rSm)),
       padding: const EdgeInsets.symmetric(
           horizontal: UiTokens.s3, vertical: 6),
     ),
@@ -353,7 +341,7 @@ ThemeData buildBrandTheme() {
       backgroundColor: glass.tintStrong,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(UiTokens.rXl),
+        borderRadius: BorderRadius.circular(UiTokens.rLg),
         side: BorderSide(color: glass.border),
       ),
       titleTextStyle: TextStyle(
@@ -366,7 +354,7 @@ ThemeData buildBrandTheme() {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-            top: Radius.circular(UiTokens.rXl)),
+            top: Radius.circular(UiTokens.rLg)),
       ),
     ),
     listTileTheme: ListTileThemeData(

@@ -51,26 +51,19 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: <Color>[g.tintStrong, Brand.accentSoft],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(size * 0.24),
-        border: Border.all(color: Brand.accent.withOpacity(0.55), width: 1.2),
-        boxShadow: glow ? g.raisedShadow : g.panelShadow,
+        color: Brand.accent,
+        borderRadius: BorderRadius.circular(size * 0.20),
       ),
       alignment: Alignment.center,
       child: Text('旗',
           style: TextStyle(
               fontSize: size * 0.46,
               fontWeight: FontWeight.w700,
-              color: Brand.accent)),
+              color: Brand.onAccent)),
     );
   }
 }
@@ -80,25 +73,16 @@ class PosterPlaceholder extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: <Color>[g.tintStrong, Brand.surfaceHigh],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: ColoredBox(
+          color: Brand.surfaceHigh,
+          child: Center(
+            child: Icon(Icons.movie_outlined,
+                size: 26, color: Brand.faint),
           ),
         ),
-        child: Center(
-          child: Icon(Icons.movie_outlined,
-              size: 26, color: Brand.faint.withOpacity(0.8)),
-        ),
-      ),
-    );
-  }
+      );
 }
 
 class PosterImage extends StatelessWidget {
@@ -138,14 +122,13 @@ class TagChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final QxGlass g = context.qx;
-    final Color fg = gold ? Brand.accent : Brand.onImage;
+    final Color fg = gold ? Brand.accent : Brand.sub;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: gold ? Brand.accentSoft : g.tintStrong.withOpacity(0.82),
+        color: gold ? Brand.accentSoft : g.tintStrong,
         borderRadius: BorderRadius.circular(UiTokens.rXs),
-        border: Border.all(
-            color: gold ? Brand.accent.withOpacity(0.5) : g.border),
+        border: Border.all(color: g.border, width: 0.8),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
         if (icon != null) ...<Widget>[
@@ -185,7 +168,6 @@ class _VodCardState extends State<VodCard> {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
     final String url = resolveImage(widget.vod.pic, widget.origin);
     final String note = widget.vod.remarks.isNotEmpty
         ? widget.vod.remarks
@@ -200,13 +182,7 @@ class _VodCardState extends State<VodCard> {
           curve: UiTokens.ease,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(UiTokens.rMd),
-            border: Border.all(
-              color: _hover
-                  ? Brand.accent.withOpacity(0.6)
-                  : g.border,
-              width: _hover ? 1.3 : 1,
-            ),
-            boxShadow: _hover ? g.raisedShadow : g.panelShadow,
+            color: Brand.surfaceHigh,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(UiTokens.rMd),
@@ -220,12 +196,12 @@ class _VodCardState extends State<VodCard> {
                       gradient: LinearGradient(
                         colors: <Color>[
                           Color(0x00000000),
-                          Color(0x33000000),
-                          Color(0xCC000000),
+                          Color(0x26000000),
+                          Color(0xD9000000),
                         ],
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        stops: <double>[0.40, 0.72, 1.0],
+                        stops: <double>[0.48, 0.76, 1.0],
                       ),
                     ),
                   ),
@@ -285,24 +261,22 @@ class _MiniScore extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
     final String s = score.trim();
     if (s.isEmpty) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: g.tintStrong.withOpacity(0.88),
+        color: const Color(0xC0000000),
         borderRadius: BorderRadius.circular(UiTokens.rXs),
-        border: Border.all(color: g.border),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
         Icon(Icons.star_rounded, size: 10, color: Brand.accent),
         const SizedBox(width: 3),
         Text(s,
-            style: TextStyle(
+            style: const TextStyle(
                 fontSize: UiTokens.t11,
                 fontWeight: FontWeight.w700,
-                color: Brand.accent)),
+                color: Colors.white)),
       ]),
     );
   }
@@ -369,37 +343,22 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(
-            UiTokens.s4, UiTokens.s6, UiTokens.s4, UiTokens.s3),
+            UiTokens.s4, UiTokens.s8, UiTokens.s4, UiTokens.s3),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            Container(
-              width: 3,
-              height: 20,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(UiTokens.rPill),
-                gradient: LinearGradient(
-                  colors: <Color>[
-                    Brand.accent,
-                    Brand.accent.withOpacity(0.12),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
-            ),
-            const SizedBox(width: UiTokens.s3),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Text(title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: UiTokens.t17,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.2,
+                          fontSize: UiTokens.t20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
                           color: Brand.text)),
                   if (subtitle != null)
                     Padding(
@@ -421,10 +380,12 @@ class SectionHeader extends StatelessWidget {
                 child: Row(children: <Widget>[
                   Text(action ?? '查看全部',
                       style: TextStyle(
-                          fontSize: UiTokens.t12, color: Brand.sub)),
+                          fontSize: UiTokens.t12,
+                          fontWeight: FontWeight.w500,
+                          color: Brand.sub)),
                   const SizedBox(width: 2),
                   Icon(Icons.chevron_right_rounded,
-                      size: 15, color: Brand.sub),
+                      size: 16, color: Brand.sub),
                 ]),
               ),
           ],
@@ -443,7 +404,7 @@ class SoftCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GlassPanel(
-        radius: UiTokens.rLg,
+        radius: UiTokens.rMd,
         padding: padding,
         child: child,
       );
@@ -464,7 +425,6 @@ class GoldButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
     final bool enabled = onTap != null;
     final Widget face = Container(
       width: expand ? double.infinity : null,
@@ -472,8 +432,7 @@ class GoldButton extends StatelessWidget {
           horizontal: UiTokens.s5, vertical: UiTokens.s4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(UiTokens.rSm),
-        gradient: Brand.goldGradient,
-        boxShadow: enabled ? g.raisedShadow : null,
+        color: Brand.accent,
       ),
       child: Row(
         mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
@@ -541,31 +500,14 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(UiTokens.s8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Container(
-              width: 78,
-              height: 78,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: g.tintStrong,
-                border: Border.all(color: g.border),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                      color: Brand.accent.withOpacity(0.20),
-                      blurRadius: 32,
-                      spreadRadius: 2),
-                ],
-              ),
-              child: Icon(icon,
-                  size: 34, color: Brand.accent.withOpacity(0.85)),
-            ),
-            const SizedBox(height: UiTokens.s5),
+            Icon(icon, size: 40, color: Brand.faint),
+            const SizedBox(height: UiTokens.s4),
             Text(title,
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -594,31 +536,15 @@ class ApiErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(UiTokens.s8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Container(
-              width: 82,
-              height: 82,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: g.tintStrong,
-                border: Border.all(color: g.border),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                      color: Brand.accent.withOpacity(0.18),
-                      blurRadius: 34,
-                      spreadRadius: 2),
-                ],
-              ),
-              child: Icon(Icons.wifi_off_rounded,
-                  size: 36, color: Brand.accent.withOpacity(0.85)),
-            ),
-            const SizedBox(height: UiTokens.s5),
+            Icon(Icons.wifi_off_rounded,
+                size: 40, color: Brand.faint),
+            const SizedBox(height: UiTokens.s4),
             Text(friendlyError(message),
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -725,7 +651,7 @@ class BrandTopBar extends StatelessWidget implements PreferredSizeWidget {
         child: Container(
           height: preferredSize.height,
           decoration: BoxDecoration(
-            color: g.tint.withOpacity(0.82),
+            color: Brand.bg.withOpacity(0.92),
             border: Border(bottom: BorderSide(color: g.border, width: 0.8)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: UiTokens.s4),
@@ -794,8 +720,8 @@ class _RoundIcon extends StatelessWidget {
         height: 34,
         decoration: BoxDecoration(
           color: g.tintStrong,
-          shape: BoxShape.circle,
-          border: Border.all(color: g.border),
+          borderRadius: BorderRadius.circular(UiTokens.rSm),
+          border: Border.all(color: g.border, width: 0.8),
         ),
         child: Icon(icon, size: 17, color: Brand.text),
       ),
@@ -819,8 +745,8 @@ class BarIcon extends StatelessWidget {
         height: 34,
         decoration: BoxDecoration(
           color: g.tintStrong,
-          shape: BoxShape.circle,
-          border: Border.all(color: g.border),
+          borderRadius: BorderRadius.circular(UiTokens.rSm),
+          border: Border.all(color: g.border, width: 0.8),
         ),
         child: Stack(
           alignment: Alignment.center,
@@ -878,9 +804,8 @@ class GlassBottomNav extends StatelessWidget {
             sigmaY: UiTokens.glassBlurHeavy),
         child: Container(
           decoration: BoxDecoration(
-            color: g.tintStrong.withOpacity(0.90),
+            color: Brand.bg.withOpacity(0.94),
             border: Border(top: BorderSide(color: g.border, width: 0.8)),
-            boxShadow: g.panelShadow,
           ),
           child: SafeArea(
             top: false,
@@ -914,24 +839,13 @@ class _NavCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
     return AnimatedContainer(
       duration: UiTokens.fast,
       curve: UiTokens.ease,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          AnimatedContainer(
-            duration: UiTokens.fast,
-            width: active ? 24 : 0,
-            height: 2.5,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(UiTokens.rPill),
-              gradient: Brand.goldGradient,
-              boxShadow: active ? g.raisedShadow : null,
-            ),
-          ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 7),
           Icon(
             active ? item.activeIcon : item.icon,
             size: 21,
@@ -963,10 +877,9 @@ class InfoPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(
           horizontal: UiTokens.s3, vertical: 6),
       decoration: BoxDecoration(
-        color: gold ? Brand.accentSoft : g.tint,
-        borderRadius: BorderRadius.circular(UiTokens.rPill),
-        border: Border.all(
-            color: gold ? Brand.accent.withOpacity(0.5) : g.border),
+        color: gold ? Brand.accentSoft : g.tintStrong,
+        borderRadius: BorderRadius.circular(UiTokens.rXs),
+        border: Border.all(color: g.border, width: 0.8),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
         if (icon != null) ...<Widget>[
@@ -1281,7 +1194,6 @@ class PosterBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
     return SizedBox(
       height: height,
       child: Stack(
@@ -1295,8 +1207,7 @@ class PosterBackdrop extends StatelessWidget {
                   ColoredBox(color: Brand.surfaceHigh),
             )
           else
-            DecoratedBox(
-                decoration: BoxDecoration(gradient: g.glowGradient)),
+            ColoredBox(color: Brand.surfaceHigh),
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(

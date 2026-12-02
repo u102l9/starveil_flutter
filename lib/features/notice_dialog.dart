@@ -68,7 +68,7 @@ class NoticeDialog {
         builder: (BuildContext c2, StateSetter setLocal) => Dialog(
           backgroundColor: c2.qx.tintStrong,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(UiTokens.rXl),
+              borderRadius: BorderRadius.circular(UiTokens.rLg),
               side: BorderSide(color: c2.qx.border)),
           child: Padding(
             padding: EdgeInsets.fromLTRB(22, 22, 22, 18),

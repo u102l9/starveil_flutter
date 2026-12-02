@@ -163,11 +163,13 @@ class _HomeBody extends StatelessWidget {
           final VodItem heroVod =
               sections['banner']?.first ?? sections.values.first.first;
           final List<Widget> blocks = <Widget>[
+            const SizedBox(height: UiTokens.s4),
             _Hero(
               vod: heroVod,
               origin: origin,
-              height: wide ? (veryWide ? 400 : 340) : 250,
+              height: wide ? (veryWide ? 420 : 360) : 280,
             ),
+            const SizedBox(height: UiTokens.s2),
           ];
 
           for (final String key in sections.keys) {
@@ -211,12 +213,13 @@ class _HomeBody extends StatelessWidget {
               blocks.add(GridView.builder(
                 shrinkWrap: true,
                 physics: NeverScrollableScrollPhysics(),
-                padding: EdgeInsets.symmetric(horizontal: 18),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: UiTokens.s4),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: gridColumnsFor(box.maxWidth),
                   childAspectRatio: 0.62,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 16,
+                  crossAxisSpacing: UiTokens.s3,
+                  mainAxisSpacing: UiTokens.s4,
                 ),
                 itemCount: lib.length.clamp(0, 24),
                 itemBuilder: (_, int i) => VodCard(
@@ -230,7 +233,8 @@ class _HomeBody extends StatelessWidget {
           }
 
           return ListView(
-            padding: EdgeInsets.only(bottom: 32),
+            key: const PageStorageKey<String>('home_feed'),
+            padding: const EdgeInsets.only(bottom: UiTokens.s10),
             children: blocks,
           );
         },
