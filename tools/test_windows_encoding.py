@@ -26,6 +26,7 @@ SCRIPTS = [
     'tools/test_analyze_gate.py',
     'tools/video_loading_state_test.py',
     'tools/test_android_patch.py',
+    'tools/test_gradle_429_retry.py',
     'tools/test_watch_flow.py',
     'tools/watch_protocol_test.py',
     'ci/patch_android.py',

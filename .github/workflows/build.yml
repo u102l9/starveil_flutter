@@ -36,6 +36,8 @@ jobs:
           python3 tools/test_watch_flow.py
           echo "--- Android Gradle 补丁实跑 ---"
           python3 tools/test_android_patch.py
+          echo "--- Gradle 429 限流退避回归 ---"
+          python3 tools/test_gradle_429_retry.py
           echo "--- WebSocket 协议端到端 ---"
           python3 -m pip install --quiet websockets
           python3 tools/watch_protocol_test.py
@@ -60,6 +62,18 @@ jobs:
       - name: 生成标准平台骨架
         shell: bash
         run: flutter create --platforms=android,windows --org com.qxys --project-name fs .
+
+      # 日志0_1：Maven Central 对 runner 共享出口 IP 会返回 429。缓存 Gradle
+      # 依赖后二次构建不再重复下载，是从根上降低限流概率的手段。
+      - name: 缓存 Gradle 依赖
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/settings.gradle.kts', 'android/build.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: 覆盖 Android 资源与原生桥
         shell: bash
@@ -97,9 +111,10 @@ jobs:
           fi
           echo "语法自检通过：无 error（warning / info 不阻塞）"
 
-      - name: 构建 Release APK
+      # 日志0_1：Maven 429 限流，Flutter 自带 100ms 重试无效，改走退避脚本。
+      - name: 构建 Release APK（Gradle 429 限流自动退避重试）
         shell: bash
-        run: flutter build apk --release
+        run: bash ci/build_apk_with_retry.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -158,7 +173,7 @@ jobs:
         shell: bash
         run: flutter pub get
 
-      - name: Dart 语法门禁（集合 if 链 / 纯标准库）
+      - name: 构建前自检（Dart 语法 / 编码 / 429 退避回归）
         shell: bash
         run: |
           python tools/check_dart_syntax.py
@@ -166,6 +181,7 @@ jobs:
           python tools/test_analyze_gate.py
           python tools/test_watch_flow.py
           python tools/test_windows_encoding.py
+          python tools/test_gradle_429_retry.py
 
       - name: 语法自检（仅 error 判失败）
         shell: bash

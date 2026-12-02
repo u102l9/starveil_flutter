@@ -30,6 +30,7 @@ server/qxysapi/ws/room_server.php
 ci/android/app/src/main/AndroidManifest.xml
 ci/patch_android.py
 ci/patch_kotlin.py
+ci/build_apk_with_retry.sh
 .github/workflows/build.yml
 # 自检工具
 tools/check_dart.py
@@ -37,6 +38,7 @@ tools/check_dart_syntax.py
 tools/check_features.py
 tools/test_analyze_gate.py
 tools/test_android_patch.py
+tools/test_gradle_429_retry.py
 tools/test_syntax_gate.py
 tools/test_watch_flow.py
 tools/test_windows_encoding.py
