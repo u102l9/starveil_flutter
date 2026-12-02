@@ -1,0 +1,16 @@
+include: package:flutter_lints/flutter.yaml
+
+# 两端用不同的 Flutter SDK（Android 3.29.x / Windows 3.24.x），
+# 下面两类提示必须统一忽略，否则同一份代码在 3.29 上刷出一堆 info：
+# - deprecated_member_use：3.29 把 Color.withOpacity 标为 deprecated，
+#   但 3.24 还没有 Color.withValues，改过去 EXE 会直接编译失败，只能保留。
+# - prefer_const_literals_to_create_immutables：纯风格建议，两个 SDK 判定不一致。
+analyzer:
+  errors:
+    deprecated_member_use: ignore
+    prefer_const_literals_to_create_immutables: ignore
+
+linter:
+  rules:
+    avoid_print: false
+    prefer_const_constructors: false

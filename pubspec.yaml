@@ -1,0 +1,54 @@
+name: fs
+description: "旗星影视 - Android / Windows 双端客户端"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dio: ^5.4.3+1
+  shared_preferences: ^2.2.3
+  go_router: ^14.6.2
+  provider: ^6.1.2
+  cached_network_image: ^3.3.1
+  media_kit: ^1.1.11
+  media_kit_video: ^1.2.5
+  media_kit_libs_video: ^1.0.5
+  url_launcher: ^6.3.1
+  path_provider: ^2.1.4
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+
+# ---------------------------------------------------------------------------
+# Flutter 3.24.5 兼容钉子（勿删）
+#
+# package_info_plus 9.x 的 android/build.gradle 第 30 行写的是
+#   compileSdk = flutter.compileSdkVersion
+# 这个 `flutter` Gradle 扩展是 Flutter 3.27+ 才提供的；Flutter 3.24.5 没有，
+# 于是报：
+#   Could not get unknown property 'flutter' for extension 'android'
+#   compileSdkVersion is not specified
+# 同类问题见 flutter/flutter#164362（flutter_plugin_android_lifecycle
+# 在 3.27 之前同样失败）。
+#
+# 8.3.1 是 9.0.0 之前最后一个稳定版，android/build.gradle 里 compileSdk
+# 是硬编码 34，不引用 flutter 扩展；Dart API 与 9.x 完全一致
+# （本项目并未直接调用 package_info_plus，它只是传递依赖）。
+#
+# screen_brightness_android 2.1.7 是当前日志里实际解析、且 3.29 工具链
+# 能编译的版本，钉住它防止 pub 再漂到要求更高 AGP 的后续版本。
+#
+# Windows 端不编译 android/build.gradle，且 8.x 的 Dart/Win32 实现与 9.x
+# 一致，所以 EXE 端已成功的构建不受影响。
+# ---------------------------------------------------------------------------
+dependency_overrides:
+  package_info_plus: 8.3.1
+  screen_brightness_android: 2.1.7
+
+flutter:
+  uses-material-design: true

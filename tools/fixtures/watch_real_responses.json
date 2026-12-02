@@ -1,0 +1,82 @@
+{
+  "room": {
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "cid": "025c9cbc9b4c",
+      "code": "YQ2FYR",
+      "events": [
+        {
+          "seq": 1,
+          "to": "025c9cbc9b4c",
+          "msg": {
+            "t": "created",
+            "code": "YQ2FYR",
+            "self": "025c9cbc9b4c",
+            "cid": "025c9cbc9b4c",
+            "owner": true,
+            "media": {
+              "vod_id": 387548,
+              "vod_name": "熊出没之神奇宝物2",
+              "vod_pic": "https://snzypic.vip/upload/vod/20261001-1/b5ccae350a06b97894b2d7854a0ec1d0.jpg",
+              "source_key": "snm3u8",
+              "source_name": "snm3u8",
+              "sid": 1,
+              "nid": 1,
+              "ep_name": "第01集",
+              "gi": 0,
+              "ei": 0,
+              "mode": "direct",
+              "ua": "",
+              "parse_api": "",
+              "url": "https://v14.rstu6.com/202610/01/mDCHrrdDVM27/video/index.m3u8"
+            },
+            "anchor": {
+              "t": "anchor",
+              "playing": false,
+              "time": 0,
+              "ts": 1796190387533,
+              "ver": 0
+            },
+            "members": [
+              {
+                "id": "025c9cbc9b4c",
+                "name": "我",
+                "owner": true
+              }
+            ],
+            "max": 5
+          }
+        },
+        {
+          "seq": 2,
+          "to": "*",
+          "msg": {
+            "t": "members",
+            "members": [
+              {
+                "id": "025c9cbc9b4c",
+                "name": "我",
+                "owner": true
+              }
+            ]
+          }
+        }
+      ],
+      "max": 5
+    }
+  },
+  "config": {
+    "code": 200,
+    "msg": "success",
+    "data": {
+      "ws_url": "ws://ys.qist.top:9501",
+      "max_members": 5,
+      "stun": "stun:stun.l.google.com:19302",
+      "heartbeat_ms": 15000,
+      "http_room": true,
+      "deployed": true,
+      "ws_available": false
+    }
+  }
+}

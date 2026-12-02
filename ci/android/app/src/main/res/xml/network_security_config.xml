@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 允许 http / IP:端口 / 非标端口（本次需求）。
+     仍只信任系统 CA，不做 TrustAll —— 放开明文不等于接受伪造证书。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,0 +1,65 @@
+# 旗星影视
+
+独立版客户端（Android APK + Windows 安装包）与配套的 **旗星后端插件**，同一个仓库。接口地址写死在代码里，界面不提供、也不展示任何服务器配置入口。
+
+## 目录
+
+```
+.github/workflows/build.yml   CI：Android APK + Windows EXE
+lib/                          Flutter 全部页面与网络层
+ci/                           构建脚本、内置正式签名、Android 资源模板
+installer.iss                 Windows 安装包脚本（Inno Setup）
+server/qxysapi/               旗星后端插件源码（部署到站点 addons/qxysapi/）
+server/icciu_api.php          站点根入口（部署到站点根目录）
+pubspec.yaml / analysis_options.yaml
+```
+
+## 构建
+
+推到仓库即触发 Actions，不需要任何 Secret：
+
+- Android：Flutter 3.29.x + JDK 17，内置签名，产物 `旗星影视-Android`
+- Windows：Flutter 3.24.x + VS 2022 + Inno Setup，产物 `旗星影视-Windows` / `旗星影视-便携版`
+
+本地：
+
+```bash
+flutter pub get
+flutter build apk --release
+flutter build windows --release   # Windows 上
+```
+
+`android/` 与 `windows/` 平台骨架由 CI 用 `flutter create --org com.qxys --project-name fs` 生成，仓库里不放；`ci/` 下是生成后覆盖进去的资源与签名。
+
+## 身份与包名
+
+| 项 | 值 |
+|---|---|
+| 应用名 | 旗星影视 |
+| Android 包名 | `com.qxys.fs` |
+| MethodChannel | `com.qxys.fs/native` |
+| Windows 主程序 | `fs.exe`（安装包与快捷方式显示「旗星影视」） |
+| 接口地址 | `lib/core/config/app_config.dart` → `AppConfig.baseUrl` |
+
+改包名要同步五处：workflow 的 `flutter create`、`ci/android/.../kotlin/com/qxys/fs/MainActivity.kt`、`native_bridge.dart` 的 channel、`ci/patch_android.py` 的默认 `app_id`、`installer.iss` 的 `MyAppExeName`。
+
+## 已具备的功能
+
+首页（主推大图 + 运营位 + 真实片库兜底）、分类与榜单、搜索（后端热词 + 本地历史）、详情（结构化选集 / 收藏 / 投屏入口）、播放（开播前鉴权取址 / 倍速 / 弹幕开关 / 投屏）、登录（设备账号 / 协议勾选）、我的（收藏 / 历史 / 签到 / 消息 / 会员 / 专题 / 直播 / 反馈）、关于（在线更新 / 清除历史 / 用户协议 / 隐私政策 / 联系方式）、首启公告弹窗、网络失败重试。
+
+## 插件部署
+
+见 `server/qxysapi/README.md`。站点根 `icciu_api.php` 会优先引导 `addons/qxysapi`，找不到再回退旧目录 `addons/starveilapi`，线上可以平滑切换。
+
+## 约束清单（避免重复踩坑）
+
+- workflow 不写空 `env:` / 孤立 `env:`、不传 `dart-define`、不依赖任何 Secret；改完先做 YAML 空值校验
+- 插件目录名 = `info.ini` 的 `name` = 入口类名，三者必须一致
+- `icciu_api.php` 文件名不能改（客户端写死）
+- 插件 PHP 保持 7.4 语法；ThinkPHP 5.0 的 count/select 用两个独立 Query；startup 可选字段必须独立降级
+- `v1.vod/detail` 双读 `vod_id` / `id`；`featured/hot/guess` 同时下发 `vods` 与 `list`
+- 详情用 `vod_play_list`，播放器开播前调 `playUrl`
+- 主题只用 Flutter 3.24 / 3.29 都存在的 API
+- 不删 `flutter create` 生成的 Gradle 骨架，签名由 `ci/patch_android.py` 最小注入
+- 界面任何位置都不回显接口地址，异常由 `friendlyError()` 脱敏
+- 宿主可能缺 FastAdmin 的 `__()`：`Qxysapi.php` 内联 + `src/global_compat.php` 双份 polyfill，覆盖全局 / `think` / `think\addons` 三个命名空间，后台启用插件不再报 `Call to undefined function think\addons\__()`

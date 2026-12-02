@@ -1,0 +1,225 @@
+name: 旗星影视 构建
+
+on: [push, workflow_dispatch]
+
+# v7.5：语音采集已整体移除（flutter_webrtc 真机首启权限会原生崩溃、
+# Windows libwebrtc 也是打包不稳定源）。两端都不再下载 / 编译任何 WebRTC
+# 原生库，也不需要降级兜底；构建链路因此比之前短了一大截。
+
+jobs:
+  build-apk:
+    name: Android APK
+    runs-on: ubuntu-latest
+    env:
+      PYTHONIOENCODING: 'utf-8'
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 构建前自检（真实执行，不通过就别打包）
+        shell: bash
+        run: |
+          set -e
+          echo "--- Dart 静态自检 ---"
+          python3 tools/check_dart.py
+          echo "--- Dart 语法门禁（真实解析 + 集合 if 链回归） ---"
+          python3 -m pip install --quiet tree_sitter tree_sitter_dart || echo "::warning::tree-sitter 未装，跳过真实解析（dart analyze 仍会兜底）"
+          python3 tools/check_dart_syntax.py
+          python3 tools/test_syntax_gate.py
+          python3 tools/test_analyze_gate.py
+          echo "--- Windows 编码回归（cp1252 模拟） ---"
+          python3 tools/test_windows_encoding.py
+          echo "--- 功能一致性自检（语音已移除 / 签到 / 返回 / 控件 / 排序 / 房间） ---"
+          python3 tools/check_features.py
+          echo "--- 视频加载遮罩状态机 ---"
+          python3 tools/video_loading_state_test.py
+          echo "--- 房间历史与持久化回归（真实 HAR 响应） ---"
+          python3 tools/test_watch_flow.py
+          echo "--- Android Gradle 补丁实跑 ---"
+          python3 tools/test_android_patch.py
+          echo "--- WebSocket 协议端到端 ---"
+          python3 -m pip install --quiet websockets
+          python3 tools/watch_protocol_test.py
+          echo "--- PHP 房间状态机单元测试 ---"
+          php -v
+          php server/qxysapi/tests/room_store_test.php
+          echo "--- PHP 控制器层集成测试 ---"
+          php server/qxysapi/tests/watch_controller_test.php
+          echo "--- 全量 PHP 语法检查 ---"
+          find server/qxysapi -name '*.php' -print0 | xargs -0 -n1 php -l 2>&1 | grep -v 'No syntax errors' && exit 1 || true
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.x'
+          channel: stable
+          cache: true
+
+      - name: 生成标准平台骨架
+        shell: bash
+        run: flutter create --platforms=android,windows --org com.qxys --project-name fs .
+
+      - name: 覆盖 Android 资源与原生桥
+        shell: bash
+        run: |
+          mkdir -p android/app/src/main/res/xml android/app/src/debug/res/xml
+          cp ci/android/app/src/main/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          cp ci/android/app/src/main/res/xml/network_security_config.xml android/app/src/main/res/xml/network_security_config.xml
+          cp ci/android/app/src/debug/res/xml/network_security_config.xml android/app/src/debug/res/xml/network_security_config.xml
+          cp ci/android/app/src/main/kotlin/com/qxys/fs/MainActivity.kt android/app/src/main/kotlin/com/qxys/fs/MainActivity.kt
+
+      - name: 放置内置签名文件
+        shell: bash
+        run: cp ci/android/sv-release.jks android/app/sv-release.jks
+
+      - name: 注入正式签名配置
+        shell: bash
+        run: python3 ci/patch_android.py
+
+      - name: 对齐 Kotlin 编译器到 2.2.0
+        shell: bash
+        run: python3 ci/patch_kotlin.py
+
+      - name: 获取依赖
+        shell: bash
+        run: flutter pub get
+
+      - name: 语法自检（仅 error 判失败）
+        shell: bash
+        run: |
+          dart analyze lib --no-fatal-warnings 2>&1 | tee /tmp/analyze.log || true
+          if grep -qE '^[[:space:]]*error[[:space:]]*-' /tmp/analyze.log; then
+            echo "::error::Dart analyzer 发现语法错误，终止构建"
+            grep -E '^[[:space:]]*error[[:space:]]*-' /tmp/analyze.log
+            exit 1
+          fi
+          echo "语法自检通过：无 error（warning / info 不阻塞）"
+
+      - name: 构建 Release APK
+        shell: bash
+        run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 旗星影视-Android
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+  build-exe:
+    name: Windows EXE
+    runs-on: windows-2022
+    env:
+      CMAKE_GENERATOR: 'Visual Studio 17 2022'
+      CMAKE_GENERATOR_PLATFORM: 'x64'
+      PYTHONIOENCODING: 'utf-8'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.x'
+          channel: stable
+          cache: true
+
+      - name: 强制 Flutter 使用 VS 2022 生成器
+        shell: pwsh
+        run: |
+          $tool = Join-Path $env:FLUTTER_ROOT 'packages/flutter_tools/lib/src/windows/build_windows.dart'
+          if (Test-Path $tool) {
+            $src = Get-Content $tool -Raw
+            if ($src -match 'Visual Studio 16 2019') {
+              $src = $src -replace 'Visual Studio 16 2019', 'Visual Studio 17 2022'
+              Set-Content -Path $tool -Value $src -NoNewline
+              Remove-Item (Join-Path $env:FLUTTER_ROOT 'bin/cache/flutter_tools.stamp') -ErrorAction SilentlyContinue
+              Remove-Item (Join-Path $env:FLUTTER_ROOT 'bin/cache/flutter_tools.snapshot') -ErrorAction SilentlyContinue
+            }
+          }
+
+      - name: 生成平台骨架
+        shell: bash
+        run: flutter create --platforms=android,windows --org com.qxys --project-name fs .
+
+      - name: 设置窗口标题为旗星影视
+        shell: pwsh
+        run: |
+          $p = 'windows/runner/main.cpp'
+          if (Test-Path $p) {
+            $enc = [System.Text.UTF8Encoding]::new($false)
+            $s = [System.IO.File]::ReadAllText($p, $enc)
+            $s = $s.Replace('L"fs"', 'L"\u65D7\u661F\u5F71\u89C6"')
+            [System.IO.File]::WriteAllText($p, $s, $enc)
+          }
+
+      - name: 清理构建缓存
+        shell: bash
+        run: flutter clean
+
+      - name: 获取依赖
+        shell: bash
+        run: flutter pub get
+
+      - name: Dart 语法门禁（集合 if 链 / 纯标准库）
+        shell: bash
+        run: |
+          python tools/check_dart_syntax.py
+          python tools/test_syntax_gate.py
+          python tools/test_analyze_gate.py
+          python tools/test_watch_flow.py
+          python tools/test_windows_encoding.py
+
+      - name: 语法自检（仅 error 判失败）
+        shell: bash
+        run: |
+          dart analyze lib --no-fatal-warnings 2>&1 | tee /tmp/analyze.log || true
+          if grep -qE '^[[:space:]]*error[[:space:]]*-' /tmp/analyze.log; then
+            echo "::error::Dart analyzer 发现语法错误，终止构建"
+            grep -E '^[[:space:]]*error[[:space:]]*-' /tmp/analyze.log
+            exit 1
+          fi
+          echo "语法自检通过：无 error（warning / info 不阻塞）"
+
+      # media_kit_libs_windows_video 下载 mpv 的 7z 偶发校验失败，
+      # 插件官方解法就是清掉半成品重来，这里做成自动重试（最多三次）。
+      - name: 构建 Windows Release（mpv 校验失败自动清理重试）
+        shell: bash
+        run: |
+          set +e
+          build_once() {
+            flutter build windows --release 2>&1 | tee /tmp/win_build.log
+            return ${PIPESTATUS[0]}
+          }
+          if build_once; then exit 0; fi
+          echo "::warning::首次构建失败，通常为 mpv 下载包校验未通过，清理半成品后重试"
+          rm -f build/windows/x64/mpv-dev-*.7z
+          rm -rf build/windows/x64/CMakeCache.txt build/windows/x64/CMakeFiles
+          if build_once; then exit 0; fi
+          echo "::warning::二次仍失败，清空 build/windows 做最后一次干净构建"
+          rm -rf build/windows
+          if build_once; then exit 0; fi
+          exit 1
+
+      - name: 安装 Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: 打单文件安装包
+        shell: pwsh
+        run: |
+          $iscc = @(
+            'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+            'C:\Program Files\Inno Setup 6\ISCC.exe'
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw 'ISCC.exe 未找到' }
+          & $iscc installer.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 旗星影视-Windows
+          path: build/windows/installer/*.exe
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 旗星影视-便携版
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: ignore

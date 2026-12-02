@@ -1,0 +1,593 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+import 'package:provider/provider.dart';
+import '../core/network/api_client.dart';
+import '../core/network/api_response.dart';
+import '../core/platform/capabilities.dart';
+import '../core/platform/native_bridge.dart';
+import '../models/entities.dart';
+import '../shared/video_loading.dart';
+import '../shared/widgets.dart';
+import '../state/app_state.dart';
+import '../theme.dart';
+
+class PlayerPage extends StatefulWidget {
+  PlayerPage({
+    super.key,
+    required this.url,
+    required this.title,
+    required this.vodId,
+    required this.sid,
+    required this.nid,
+    this.sourceKey = '',
+    this.sourceName = '',
+    this.mode = 'direct',
+    this.ua = '',
+    this.parseApi = '',
+  });
+  final String url;
+  final String title;
+  final int vodId;
+  final int sid;
+  final int nid;
+  final String sourceKey;
+  final String sourceName;
+  final String mode;
+  final String ua;
+  final String parseApi;
+
+  @override
+  State<PlayerPage> createState() => _PlayerPageState();
+}
+
+/// 解析结果：后端 v1.vod/parse 统一处理 direct / parse 两种模式，
+/// 成功回 {code:200,url,ua,mode,msg}，失败回非 200 的业务码与可读 msg。
+class _Resolved {
+  _Resolved(this.url, this.ua, this.mode, this.msg);
+  final String url;
+  final String ua;
+  final String mode;
+  final String msg;
+}
+
+class _PlayerPageState extends State<PlayerPage>
+    with WidgetsBindingObserver {
+  late final Player _player = Player();
+  late final VideoController _controller = VideoController(_player);
+  late Future<_Resolved> _future;
+  late String _mode;
+  List<DanmakuItem> _danmaku = <DanmakuItem>[];
+  Timer? _viewTimer;
+  int _seconds = 0;
+  double _rate = 1.0;
+  bool _danmakuOn = true;
+  bool _controlsVisible = true;
+  int _surfaceEpoch = 0;
+  Duration _savedPosition = Duration.zero;
+  bool _wasPlaying = false;
+  bool _restored = false;
+  Timer? _hideTimer;
+  QixingApi? _progressApi;
+
+  @override
+  void initState() {
+    super.initState();
+    _progressApi = context.read<AppState>().api;
+    _mode = widget.mode == 'parse' ? 'parse' : 'direct';
+    _future = _resolve().then((_Resolved r) {
+      if (r.url.isNotEmpty) _open(r);
+      return r;
+    });
+    _loadDanmaku();
+    WidgetsBinding.instance.addObserver(this);
+    _resetHideTimer();
+    // 每 10 秒写一次真实播放位置（原来 30 秒且不带 position，
+    // 后端只能拿累计秒数兜底，观看历史里就永远没有正确进度）。
+    _viewTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (!mounted) return;
+      _seconds += 10;
+      _reportProgress();
+    });
+    Timer(const Duration(seconds: 3), () {
+      if (mounted) _reportProgress();
+    });
+  }
+
+  void _reportProgress() {
+    final QixingApi? api = _progressApi;
+    if (api == null || widget.vodId <= 0) return;
+    int pos;
+    try {
+      pos = _player.state.position.inSeconds;
+    } catch (_) {
+      return;
+    }
+    api.viewSeconds(<String, dynamic>{
+      'vod_id': widget.vodId,
+      'sid': widget.sid,
+      'nid': widget.nid,
+      'seconds': _seconds,
+      'position': pos < 0 ? 0 : pos,
+    }).ignore();
+  }
+
+  Future<void> _restoreProgress() async {
+    if (_restored) return;
+    _restored = true;
+    final QixingApi? api = _progressApi;
+    if (api == null) return;
+    try {
+      final env = await api.getProgress(<String, dynamic>{
+        'vod_id': widget.vodId,
+      });
+      final Map<String, dynamic> d = asMap(env.payload);
+      final int sec = d['progress_sec'] is int
+          ? d['progress_sec'] as int
+          : int.tryParse('${d['progress_sec'] ?? 0}') ?? 0;
+      if (sec >= 5 && sec <= 6 * 3600 && mounted) {
+        // 等首帧时长就绪再 seek，否则 open 还没完成会把跳转丢掉
+        for (int i = 0; i < 12 && mounted; i++) {
+          try {
+            if (_player.state.duration > Duration.zero) break;
+          } catch (_) {}
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+        if (mounted) _player.seek(Duration(seconds: sec));
+      }
+    } catch (_) {}
+  }
+
+  void _resetHideTimer() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted && _controlsVisible) {
+        setState(() => _controlsVisible = false);
+      }
+    });
+  }
+
+  void _toggleControls() {
+    if (_controlsVisible) {
+      _hideTimer?.cancel();
+      if (mounted) setState(() => _controlsVisible = false);
+    } else {
+      if (mounted) setState(() => _controlsVisible = true);
+      _resetHideTimer();
+    }
+  }
+
+  void _togglePlay() {
+    try {
+      if (_player.state.playing) {
+        _player.pause();
+      } else {
+        _player.play();
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _controlsVisible = true);
+    _resetHideTimer();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.inactive) {
+      try {
+        _savedPosition = _player.state.position;
+        _wasPlaying = _player.state.playing;
+      } catch (_) {}
+      _reportProgress();
+      try {
+        _player.pause();
+      } catch (_) {}
+      return;
+    }
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    // 回到前台重建 Video 纹理（Player 不重建，所以不会从头播），
+    // 再 seek 回离开时的位置并恢复播放状态。
+    setState(() => _surfaceEpoch++);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future<void>.delayed(const Duration(milliseconds: 320));
+      if (!mounted) return;
+      try {
+        if (_savedPosition > Duration.zero) _player.seek(_savedPosition);
+        if (_wasPlaying) _player.play();
+      } catch (_) {}
+      // 回前台把控件亮出来（不是 toggle，避免刚好又关掉）
+      if (mounted) setState(() => _controlsVisible = true);
+      _resetHideTimer();
+    });
+  }
+
+  void _open(_Resolved r) {
+    _restoreProgress();
+    final Map<String, String> headers = <String, String>{};
+    final String ua = r.ua.isNotEmpty ? r.ua : widget.ua;
+    if (ua.trim().isNotEmpty) {
+      headers['User-Agent'] = ua.trim();
+    }
+    // media_kit 1.1.x 的 Media 带 httpHeaders，但不同小版本签名不完全一致。
+    // 用 Function.apply 传命名参数：版本不支持时是运行时 NoSuchMethodError，
+    // 被这里兜住回退成无 UA 起播，绝不会因为一行可选参数让整个 App 编译不过。
+    if (headers.isNotEmpty) {
+      try {
+        final Media media = Function.apply(
+          Media.new,
+          <dynamic>[r.url],
+          <Symbol, dynamic>{#httpHeaders: headers},
+        ) as Media;
+        _player.open(media);
+        return;
+      } catch (_) {
+        // 落到下面的无 UA 分支
+      }
+    }
+    try {
+      _player.open(Media(r.url));
+    } catch (_) {}
+  }
+
+  Future<_Resolved> _resolve() async {
+    final api = context.read<AppState>().api;
+    if (api != null && widget.vodId > 0 && widget.nid > 0) {
+      try {
+        final env = await api.parsePlay(
+          vodId: widget.vodId,
+          sid: widget.sid,
+          nid: widget.nid,
+          source: widget.sourceKey,
+          mode: _mode,
+        );
+        final Map<String, dynamic> d = asMap(env.payload);
+        final String u = (d['url'] ?? '').toString().trim();
+        if (u.isNotEmpty) {
+          return _Resolved(
+            u,
+            (d['ua'] ?? widget.ua).toString(),
+            (d['mode'] ?? _mode).toString(),
+            env.msg,
+          );
+        }
+        // code==200 但没有 url：按解析失败处理，给出后端 msg
+        return _Resolved('', widget.ua, _mode,
+            env.msg.isEmpty ? '暂时无法获取播放地址' : env.msg);
+      } on ApiException catch (e) {
+        // 老后端没有 v1.vod/parse 会回 404「接口不存在」：不报错，继续走下面的
+        // playUrl / 详情地址回退，老站点照样能播。
+        final bool oldBackend =
+            e.code == 404 && e.message.contains('接口不存在');
+        if (!oldBackend) {
+          // 解析接口失败 / 未解锁 / 参数不全：把后端 msg 原样带给用户
+          return _Resolved('', widget.ua, _mode, e.message);
+        }
+      } catch (_) {
+        // 网络异常：同样走回退
+      }
+    }
+    if (api != null && widget.vodId > 0 && widget.nid > 0) {
+      try {
+        final env = await api.playUrl(widget.vodId, widget.sid, widget.nid);
+        final String u = (asMap(env.payload)['url'] ?? '').toString().trim();
+        if (u.isNotEmpty) return _Resolved(u, widget.ua, 'direct', '');
+      } catch (_) {}
+    }
+    final String fallback = widget.url.trim();
+    return _Resolved(fallback, widget.ua, 'direct',
+        fallback.isEmpty ? '这一集暂时没有可用的播放地址' : '');
+  }
+
+  void _reload() {
+    setState(() {
+      _future = _resolve().then((_Resolved r) {
+        if (r.url.isNotEmpty) _open(r);
+        return r;
+      });
+    });
+  }
+
+  void _setRate(double r) {
+    try {
+      _player.setRate(r);
+      if (mounted) setState(() => _rate = r);
+    } catch (_) {}
+  }
+
+  Future<void> _loadDanmaku() async {
+    if (!Capabilities.danmaku) return;
+    final api = context.read<AppState>().api;
+    if (api == null) return;
+    try {
+      final env = await api.danmakuList(widget.vodId, widget.sid, widget.nid);
+      if (mounted) setState(() => _danmaku = DanmakuItem.parse(env.payload));
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _reportProgress();
+    _viewTimer?.cancel();
+    _hideTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: BrandTopBar(
+          title: widget.title,
+          showBack: true,
+          actions: <Widget>[
+            if (Capabilities.castDlna)
+              BarIcon(
+                icon: Icons.cast_rounded,
+                onTap: () => NativeBridge.cast(widget.url, widget.title),
+              ),
+          ],
+        ),
+        body: FutureBuilder<_Resolved>(
+          future: _future,
+          builder: (BuildContext c, AsyncSnapshot<_Resolved> s) {
+            if (s.connectionState != ConnectionState.done) {
+              return VideoLoadingOverlay(
+                phase: VideoLoadPhase.resolving,
+                onRetry: _reload,
+                onSwitchSource: () => Navigator.of(c).maybePop(),
+              );
+            }
+            final _Resolved r = s.data ??
+                _Resolved('', '', 'direct', '播放准备失败');
+            if (s.hasError || r.url.isEmpty) {
+              return _ErrorView(
+                message: r.msg.isEmpty ? '这一集暂时放不了' : r.msg,
+                onRetry: () => _reload(),
+              );
+            }
+            return _PlayerBody(
+              controller: _controller,
+              player: _player,
+              danmaku: _danmaku,
+              title: widget.title,
+              sourceName: widget.sourceName,
+              danmakuOn: _danmakuOn,
+              rate: _rate,
+              onRate: _setRate,
+              onToggleDanmaku: () =>
+                  setState(() => _danmakuOn = !_danmakuOn),
+              onRetry: _reload,
+              onSwitchSource: () => Navigator.of(context).maybePop(),
+              controlsVisible: _controlsVisible,
+              surfaceEpoch: _surfaceEpoch,
+              onTap: _toggleControls,
+              onDoubleTap: _togglePlay,
+            );
+          },
+        ),
+      );
+}
+
+/// 播放失败：只说结果，不暴露线路采用的播放方式，也不提供方式切换。
+class _ErrorView extends StatelessWidget {
+  _ErrorView({required this.message, required this.onRetry});
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.error_outline_rounded,
+                  size: 40, color: Brand.faint),
+              SizedBox(height: 16),
+              Text(message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 13.5, color: Brand.sub, height: 1.6)),
+              SizedBox(height: 20),
+              SoftButton(
+                  label: '重新加载',
+                  icon: Icons.refresh_rounded,
+                  onTap: onRetry),
+            ],
+          ),
+        ),
+      );
+}
+
+class _PlayerBody extends StatelessWidget {
+  _PlayerBody({
+    required this.controller,
+    required this.player,
+    required this.danmaku,
+    required this.title,
+    required this.sourceName,
+    required this.danmakuOn,
+    required this.rate,
+    required this.onRate,
+    required this.onToggleDanmaku,
+    this.onRetry,
+    this.onSwitchSource,
+    this.controlsVisible = true,
+    this.surfaceEpoch = 0,
+    this.onTap,
+    this.onDoubleTap,
+  });
+  final VideoController controller;
+  final Player player;
+  final List<DanmakuItem> danmaku;
+  final String title;
+  final String sourceName;
+  final bool danmakuOn;
+  final double rate;
+  final void Function(double) onRate;
+  final VoidCallback onToggleDanmaku;
+  final VoidCallback? onRetry;
+  final VoidCallback? onSwitchSource;
+  final bool controlsVisible;
+  final int surfaceEpoch;
+  final VoidCallback? onTap;
+  final VoidCallback? onDoubleTap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: <Widget>[
+          Expanded(
+            child: Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onTap,
+                    onDoubleTap: onDoubleTap,
+                    child: VideoLoadWatcher(
+                      player: player,
+                      onRetry: onRetry,
+                      onSwitchSource: onSwitchSource,
+                      child: Video(
+                          key: ValueKey<int>(surfaceEpoch),
+                          controller: controller),
+                    ),
+                  ),
+                ),
+                if (danmaku.isNotEmpty && danmakuOn)
+                  Positioned(
+                    top: 14,
+                    left: 16,
+                    right: 16,
+                    height: 96,
+                    child: IgnorePointer(
+                      child: ListView.builder(
+                        itemCount: danmaku.length.clamp(0, 8),
+                        itemBuilder: (_, int i) => Padding(
+                          padding: EdgeInsets.symmetric(vertical: 2),
+                          child: Text(
+                            danmaku[i].text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              shadows: <Shadow>[Shadow(blurRadius: 4)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (controlsVisible)
+            SafeArea(
+              top: false,
+              child: Container(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 14),
+              decoration: BoxDecoration(
+                color: Brand.surface,
+                border: Border(top: BorderSide(color: Brand.line)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 13, color: Brand.text)),
+                      ),
+                      if (sourceName.isNotEmpty)
+                        Text(sourceName,
+                            style: TextStyle(
+                                fontSize: 11, color: Brand.faint)),
+                    ],
+                  ),
+                  SizedBox(height: 10),
+                  Row(
+                    children: <Widget>[
+                      _Ctrl(
+                          icon: Icons.closed_caption_off_rounded,
+                          active: danmakuOn,
+                          onTap: onToggleDanmaku),
+                      SizedBox(width: 6),
+                      PopupMenuButton<double>(
+                        initialValue: rate,
+                        color: Brand.surfaceHigh,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                        onSelected: onRate,
+                        itemBuilder: (_) => <PopupMenuEntry<double>>[
+                          PopupMenuItem<double>(
+                              value: 0.75, child: Text('0.75×')),
+                          PopupMenuItem<double>(
+                              value: 1.0, child: Text('1.0×')),
+                          PopupMenuItem<double>(
+                              value: 1.25, child: Text('1.25×')),
+                          PopupMenuItem<double>(
+                              value: 1.5, child: Text('1.5×')),
+                          PopupMenuItem<double>(
+                              value: 2.0, child: Text('2.0×')),
+                        ],
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: Brand.surfaceHigh,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Brand.line),
+                          ),
+                          child: Text(
+                              '${rate == rate.toInt() ? rate.toInt() : rate}×',
+                              style: TextStyle(
+                                  fontSize: 12, color: Brand.text)),
+                        ),
+                      ),
+                      SizedBox(width: 6),
+                      _Ctrl(
+                          icon: Icons.play_arrow_rounded,
+                          onTap: () => player.play()),
+                      SizedBox(width: 6),
+                      _Ctrl(
+                          icon: Icons.pause_rounded,
+                          onTap: () => player.pause()),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+}
+
+class _Ctrl extends StatelessWidget {
+  _Ctrl({required this.icon, required this.onTap, this.active = true});
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: Brand.surfaceHigh,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Brand.line),
+          ),
+          child: Icon(icon, size: 20,
+              color: active ? Brand.text : Brand.faint),
+        ),
+      );
+}

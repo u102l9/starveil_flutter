@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""功能一致性自检：语音已移除 / 房间历史 / 签到 / 返回 / 播放器 / 线路排序。
+
+不需要 Flutter / PHP SDK，几秒内跑完；CI 在打包前两端强制执行。
+"""
+# Windows runner 的 Python stdout 默认 cp1252：中文 print 会 UnicodeEncodeError。
+import sys as _sys
+try:
+    _sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    _sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+r = lambda p: (ROOT / p).read_text(encoding='utf-8')
+errors = []
+
+
+def ck(cond, name):
+    if not cond:
+        errors.append(name)
+
+
+pub = r('pubspec.yaml')
+client = r('lib/features/watch_together/room_client.dart')
+hub = r('lib/features/watch_together/watch_hub_page.dart')
+room = r('lib/features/watch_together/watch_room_page.dart')
+rp = r('lib/features/watch_together/room_player.dart')
+dp = r('lib/features/detail_page.dart')
+pp = r('lib/features/player_page.dart')
+prefs = r('lib/core/config/app_prefs.dart')
+paths = r('lib/core/network/api_paths.dart')
+api = r('lib/core/network/api_client.dart')
+app = r('lib/app.dart')
+settings = r('lib/features/settings_page.dart')
+user = r('lib/features/user_page.dart')
+vl = r('lib/shared/video_loading.dart')
+ci = r('.github/workflows/build.yml')
+store = r('server/qxysapi/src/Watch/RoomStore.php')
+wc = r('server/qxysapi/src/Controller/WatchController.php')
+kernel = r('server/qxysapi/src/Kernel.php')
+cfg = r('server/qxysapi/src/Support/PlaySourceConfig.php')
+vods = r('server/qxysapi/src/Repo/Vods.php')
+admin = r('server/qxysapi/src/Admin/Page/PlaySourcesPage.php')
+
+# ① 语音交流整体移除（真机首次权限会 native crash）
+ck('flutter_webrtc' not in pub, 'pubspec 仍残留 flutter_webrtc 依赖')
+ck(not (ROOT / 'lib/features/watch_together/voice.dart').exists(),
+   'voice.dart 仍存在（语音桥接没删干净）')
+ck(not (ROOT / 'lib/features/watch_together/voice_webrtc.dart').exists(),
+   'voice_webrtc.dart 仍存在')
+ck('getUserMedia' not in client and 'getUserMedia' not in room,
+   '房间代码仍采集麦克风')
+ck('RECORD_AUDIO' not in r('ci/android/app/src/main/AndroidManifest.xml'),
+   'AndroidManifest 仍申请麦克风权限')
+for gone in ('ci/patch_webrtc.py', 'tools/voice_toggle.py',
+             'tools/voice_signaling_test.py', 'tools/test_webrtc_patch.py',
+             'optional/voice_webrtc.dart'):
+    ck(not (ROOT / gone).exists(), f'语音残留文件没删：{gone}')
+ck('patch_webrtc' not in ci and 'voice_toggle' not in ci,
+   'CI 仍编译 / 降级 WebRTC 原生库')
+
+# ② 房间消息：房主 close 前一直保留，重新加入加载完整房间信息
+ck('public function history(' in store, 'RoomStore 缺只读 history()')
+ck("'history' => self::historyOf($state)" in store,
+   'history() 没有下发完整聊天历史')
+ck('public function getHistory()' in wc, 'WatchController 缺 getHistory')
+ck("'getHistory'" in kernel, 'Kernel 路由没注册 getHistory')
+ck('watchHistory' in paths and 'watchHistory(String code)' in api,
+   '客户端没接 v1.watch/history')
+ck('_loadRemoteHistory()' in client, '进房没有主动拉完整房间信息')
+ck('_restoreLocalNotes(' in client and '_persistNotes()' in client,
+   '缺本地消息缓存兜底')
+ck('roomNotes' in prefs and 'clearRoomNotes' in prefs,
+   'AppPrefs 缺按房间码的本地缓存')
+ck('AppPrefs.clearRoomNotes(c)' in client, 'closeRoom 没清本地消息缓存')
+ck("if (t == 'left' && status != WatchStatus.inRoom) return;" in client,
+   'left 回执又把消息清空了')
+ck('已退出页面，房间与消息仍保留' in client,
+   '主动离开没有保留房间数据')
+ck('if (v is! List || v.isEmpty) return;' in client,
+   '空 history 会把本地缓存冲掉（旧后端会白屏）')
+ck("_codeCtrl.text = last" in hub, '一起看入口没回填上次房间码')
+ck('RoomVideoPane(' in room and 'Expanded(child: _messageList())' in room,
+   '房间页视频在上 / 消息在下的布局被改了')
+
+# ③ 签到任务页不再是空壳
+ck("path: '/task'" in app, '没有 /task 路由')
+ck("route: '/task'" in user, '我的页签到入口没指向真实页面')
+ck('class TaskPage' in r('lib/features/task_page.dart'), '缺签到任务页')
+tp = r('lib/features/task_page.dart')
+for needle in ('api.sign()', '.doSign()', 'api.task()',
+               'claimTask(', "'立即签到'", "'领取'"):
+    ck(needle in tp, f'签到页缺功能：{needle}')
+
+# ④ 桌面 / 手机都能返回
+ck('LogicalKeyboardKey.escape' in app, 'EXE 没有 Escape 返回')
+ck('_router.canPop()' in app, 'Escape 没有走路由 pop')
+ck('Navigator.of(context).maybePop()' in settings, '设置页没有可见返回键')
+ck('showBack: true' in tp and 'showBack: true' in pp,
+   '签到页 / 播放页缺返回键')
+
+# ⑤ 播放器：单击显隐 / 双击暂停 / 自动隐藏 / 后台恢复 / 进度
+for f, label in ((dp, '详情页'), (pp, '播放页'), (rp, '房间页')):
+    ck('onDoubleTap:' in f, f'{label}播放器没有双击手势')
+    ck('didChangeAppLifecycleState' in f, f'{label}缺前后台生命周期处理')
+    ck('ValueKey<int>(_surfaceEpoch)' in f or 'ValueKey<int>(surfaceEpoch)' in f,
+       f'{label}后台回来没有重建视频纹理')
+ck('_toggleControls' in dp and '_resetHideTimer' in dp,
+   '详情页缺「单击显隐 + 4 秒自动隐藏」')
+ck('if (_controlsVisible)' in dp, '详情页控件没有按状态隐藏')
+ck('_togglePlay()' in dp and '_togglePlay' in rp,
+   '双击播放/暂停没接上')
+ck("_submitWatchAnchor(playing: next)" in dp,
+   '双击暂停没有同步房间锚点')
+ck('_reportProgress()' in dp and '_reportProgress()' in pp,
+   '缺观看进度上报')
+ck("'position': pos" in dp and "'position': pos < 0 ? 0 : pos" in pp,
+   '观看历史上报的不是影片内真实位置')
+ck('Duration(seconds: 10)' in dp and 'Duration(seconds: 10)' in pp,
+   '进度上报周期还是 30 秒（短看退出记不上）')
+ck('_restoreProgress()' in dp and '_restoreProgress()' in pp,
+   '不会从上次进度继续播放')
+ck('看到 $mm:$ss' in r('lib/features/my_library_page.dart'),
+   '观看历史列表没展示进度')
+
+# ⑥ 后端播放源名称映射排序
+ck("'sort' =>" in cfg and 'uasort($out' in cfg,
+   '播放源配置缺排序字段 / 全表排序')
+ck('guessSortFromName' in cfg, '线路1/2/3 没按名称数字自动推断顺序')
+ck('public static function autoSort()' in cfg, '缺一键自动排序')
+ck("'auto_sort'" in admin, '后台播放线路页缺自动排序入口')
+ck("'source_sort'" in vods and 'usort($sources' in vods,
+   '详情接口没有按排序值下发线路')
+ck('preg_match' in vods and "source_name" in vods,
+   '详情接口缺名称数字兜底排序')
+
+# ⑦ 加载动画与协议回归
+ck('class VideoLoadingOverlay' in vl and 'class VideoLoadWatcher' in vl,
+   '缺加载动画组件')
+ck("'time': t," in client and "'t': 'anchor'," in client,
+   '锚点字段又撞名了')
+ck('WatchMode.http' in client and 'WatchMode.websocket' in client,
+   '双通道丢失')
+ck('tools/check_features.py' in ci, 'CI 未跑本自检')
+ck('else if (!_loading) ...<Widget>[' in dp,
+   'detail_page.dart 的 if 链又断了')
+
+print(f'功能自检｜硬问题 {len(errors)}')
+for e in errors[:30]:
+    print('  FAIL ', e)
+if errors:
+    sys.exit(1)
+print('  PASS  语音移除 / 房间历史 / 签到 / 返回 / 播放器 / 线路排序 全部通过')
