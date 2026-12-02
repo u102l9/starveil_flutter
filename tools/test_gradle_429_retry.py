@@ -25,6 +25,12 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+# 日志1：Windows runner 的 Git Bash 子进程里，Windows 风格绝对路径
+# （D:\a\_temp\...\count）在 bash 重定向中不可用，桩文件的计数永远读不回，
+# 4 个真实用例会集体误报 FAIL，把整个 EXE job 挡在编译之前。
+# 该回归验证的是 Android/Linux 专用的 ci/build_apk_with_retry.sh，
+# 由 Android job 在 Linux 上真跑；Windows 侧只执行静态断言。
+IS_WINDOWS = sys.platform.startswith('win')
 PASS = FAIL = 0
 
 
@@ -87,7 +93,9 @@ def run_case(script_src, mode, max_tries, succeed_at, extra=None):
         env = dict(os.environ)
         env['PATH'] = str(bindir) + os.pathsep + env.get('PATH', '')
         env['QXYS_STUB_MODE'] = mode
-        env['QXYS_STUB_COUNT_FILE'] = str(count_file)
+        # 传给 bash 的一律用相对文件名：POSIX / Git Bash 都识别，
+        # 避免 Windows 绝对路径里的反斜杠在 shell 里被吞掉。
+        env['QXYS_STUB_COUNT_FILE'] = 'count'
         env['QXYS_STUB_SUCCEED_AT'] = str(succeed_at)
         env['QXYS_MAX_TRIES'] = str(max_tries)
         env['QXYS_BASE_WAIT'] = '30'
@@ -113,7 +121,7 @@ def main():
         ok('set +e' in src, '脚本自带 set +e（不被父 step 的 -e 提前杀掉）')
 
     bash = shutil.which('bash')
-    if bash:
+    if bash and not IS_WINDOWS:
         rc, n, _ = run_case(src, 'ok', 5, 1)
         ok(rc == 0 and n == '1', '首次成功：只构建 1 次')
         rc, n, _ = run_case(src, 'fail429', 5, 3)
@@ -123,7 +131,13 @@ def main():
         rc, n, _ = run_case(src, 'always429', 3, 99)
         ok(rc != 0 and n == '3', '一直 429：达到上限即失败，不无限循环')
     else:
-        print('  SKIP  环境无 bash，真实子进程用例未执行（静态断言仍执行）')
+        why = ('Windows runner 的 Git Bash 桩路径不兼容，'
+               '真实用例由 Android job 在 Linux 执行' if IS_WINDOWS
+               else '环境无 bash')
+        for name in ('首次成功：只构建 1 次', '连续 429 后第 3 次成功：退避重试生效',
+                     '非限流编译错误：立即失败，不白等 5 轮',
+                     '一直 429：达到上限即失败，不无限循环'):
+            print(f'  SKIP  {name}（{why}）')
 
     wf = (ROOT / '.github/workflows/build.yml').read_text(encoding='utf-8')
     ok('bash ci/build_apk_with_retry.sh' in wf, 'Android job 已改用退避重试脚本')

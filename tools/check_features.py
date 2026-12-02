@@ -149,6 +149,19 @@ ck('tools/check_features.py' in ci, 'CI 未跑本自检')
 ck('else if (!_loading) ...<Widget>[' in dp,
    'detail_page.dart 的 if 链又断了')
 
+# ⑧ 播放器水平滑动前进/后退 + 死控件清理（三处统一）
+ck((ROOT / 'lib/shared/player_seek_gesture.dart').exists(),
+   '缺共用手势层 player_seek_gesture.dart')
+for f, label in ((dp, '详情页'), (pp, '播放页'), (rp, '房间页')):
+    ck('PlayerSeekGesture(' in f, f'{label}没接入滑动 seek 手势层')
+    ck('onSeek:' in f and 'void _seekTo(Duration target)' in f,
+       f'{label}缺松手统一跳转')
+    ck('onDoubleTap:' in f, f'{label}双击播放/暂停被改没了')
+    for dead in ('NativeBridge.cast', 'onCast:', 'tv_outlined',
+                 'cast_rounded', 'battery_full', '点我发送弹幕',
+                 '暂不支持下载', 'Icons.download_outlined'):
+        ck(dead not in f, f'{label}仍残留没用的控件：{dead}')
+
 print(f'功能自检｜硬问题 {len(errors)}')
 for e in errors[:30]:
     print('  FAIL ', e)

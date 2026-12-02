@@ -9,8 +9,8 @@ import '../core/config/play_source.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_response.dart';
 import '../core/platform/capabilities.dart';
-import '../core/platform/native_bridge.dart';
 import '../models/entities.dart';
+import '../shared/player_seek_gesture.dart';
 import '../shared/video_loading.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
@@ -21,7 +21,8 @@ import '../theme.dart';
 ///
 /// 参考真实影视 App 的播放页：顶部内嵌播放器，下面「详情 / 评论」独立标签，
 /// 播放源与选集都是横向可滑动、可展开的卡片，底部是常用操作条。
-/// 全屏时换成完整控制条（比例 / 快进 / 投屏 / 弹幕 / 倍速 / 线路 / 选集）。
+/// 全屏时换成完整控制条（比例 / 快进 / 弹幕 / 倍速 / 线路 / 选集），
+/// 画面支持左右滑动快进/后退（三处播放器共用 PlayerSeekGesture）。
 class DetailPage extends StatelessWidget {
   DetailPage({super.key, required this.id});
   final int id;
@@ -552,6 +553,16 @@ class _MovieBodyState extends State<_MovieBody>
         playing: playing ?? _player.state.playing, t: cur);
   }
 
+  /// 左右滑动松手：只 seek 一次，同时同步房间锚点与观看进度。
+  /// 拖动过程由 PlayerSeekGesture 本地预览，不逐帧提交。
+  void _seekTo(Duration target) {
+    try {
+      _player.seek(target);
+    } catch (_) {}
+    _submitWatchAnchor(t: target.inMilliseconds / 1000.0);
+    _reportProgress();
+  }
+
   Future<void> _createWatchRoom() async {
     final WatchSession ws = context.read<WatchSession>();
     if (ws.inRoom) {
@@ -712,14 +723,6 @@ class _MovieBodyState extends State<_MovieBody>
                           fontSize: 10.5, color: Brand.accent)),
                 ),
               ),
-            if (Capabilities.castDlna)
-              GestureDetector(
-                onTap: () => NativeBridge.cast(_playUrl, _title),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Icon(Icons.tv_outlined, size: 20, color: Brand.text),
-                ),
-              ),
           ],
         ),
       );
@@ -729,13 +732,16 @@ class _MovieBodyState extends State<_MovieBody>
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            // 单击显/隐控件，双击播放/暂停；控件层盖在手势层之上，
-            // 所以进度条、全屏按钮、错误重试都照常可点。
+            // 单击显/隐控件、双击播放/暂停、左右滑动快进/后退；
+            // 控件层盖在手势层之上，所以进度条、全屏按钮、错误重试都照常可点。
             Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              child: PlayerSeekGesture(
+                player: _player,
                 onTap: _toggleControls,
                 onDoubleTap: _togglePlay,
+                onSeek: _seekTo,
+                onDragStart: () => _draggingSeek = true,
+                onDragEnd: () => _draggingSeek = false,
                 child: VideoLoadWatcher(
                   player: _player,
                   poster: _vod.pic,
@@ -1183,7 +1189,6 @@ class _MovieBodyState extends State<_MovieBody>
                     .showSnackBar(SnackBar(content: Text('片名已复制')));
               }
             }),
-            _Action(Icons.download_outlined, '下载', () => _tip('暂不支持下载')),
             _Action(Icons.group_outlined, '一起看', _createWatchRoom),
             _Action(
                 Icons.alarm_outlined,
@@ -1274,10 +1279,13 @@ class _MovieBodyState extends State<_MovieBody>
           fit: StackFit.expand,
           children: <Widget>[
             Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              child: PlayerSeekGesture(
+                player: _player,
                 onTap: _toggleControls,
                 onDoubleTap: _togglePlay,
+                onSeek: _seekTo,
+                onDragStart: () => _draggingSeek = true,
+                onDragEnd: () => _draggingSeek = false,
                 child: VideoLoadWatcher(
                   player: _player,
                   poster: _vod.pic,
@@ -1321,11 +1329,8 @@ class _MovieBodyState extends State<_MovieBody>
                   wide: _wideFit,
                   onBack: () => _setFullscreen(false),
                   onFit: () => setState(() => _wideFit = !_wideFit),
-                  onForward90: () {
-                    final Duration p = _player.state.position;
-                    _player.seek(p + const Duration(seconds: 90));
-                  },
-                  onCast: () => NativeBridge.cast(_playUrl, _title),
+                  onForward90: () =>
+                      _seekTo(_player.state.position + const Duration(seconds: 90)),
                 ),
               ),
               Positioned(
@@ -1350,11 +1355,11 @@ class _MovieBodyState extends State<_MovieBody>
                 },
                 onSources: _openSourceSheet,
                 onEpisodes: _openEpisodeSheet,
-                onSkipHead: () => _player.seek(const Duration(seconds: 90)),
+                onSkipHead: () => _seekTo(const Duration(seconds: 90)),
                 onSkipTail: () {
                   final Duration d = _player.state.duration;
                   if (d.inSeconds > 100) {
-                    _player.seek(d - const Duration(seconds: 90));
+                    _seekTo(d - const Duration(seconds: 90));
                   }
                 },
                   onToggle: (bool next) => _submitWatchAnchor(playing: next),
@@ -1666,7 +1671,8 @@ class _SeekRowState extends State<_SeekRow> {
       );
 }
 
-/// 全屏顶部：返回 / 标题 / 比例 / 快进 90 秒 / 投屏 / 系统时间。
+/// 全屏顶部：返回 / 标题 / 画面比例 / 快进 90 秒。
+/// 投屏、电量、系统时间都是装饰或死链，已移除。
 class _FullTop extends StatelessWidget {
   _FullTop({
     required this.title,
@@ -1674,14 +1680,12 @@ class _FullTop extends StatelessWidget {
     required this.onBack,
     required this.onFit,
     required this.onForward90,
-    required this.onCast,
   });
   final String title;
   final bool wide;
   final VoidCallback onBack;
   final VoidCallback onFit;
   final VoidCallback onForward90;
-  final VoidCallback onCast;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1712,30 +1716,10 @@ class _FullTop extends StatelessWidget {
               ),
               _TopBtn(label: wide ? '适应' : '1:1', onTap: onFit),
               _TopBtn(label: '90', onTap: onForward90),
-              GestureDetector(
-                onTap: onCast,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10),
-                  child: Icon(Icons.tv_outlined,
-                      size: 20, color: Colors.white),
-                ),
-              ),
-              const Icon(Icons.battery_full_rounded,
-                  size: 19, color: Colors.white70),
-              const SizedBox(width: 8),
-              Text(_now(),
-                  style: const TextStyle(
-                      fontSize: 12, color: Colors.white70)),
             ],
           ),
         ),
       );
-
-  static String _now() {
-    final DateTime d = DateTime.now();
-    return '${d.hour.toString().padLeft(2, '0')}:'
-        '${d.minute.toString().padLeft(2, '0')}';
-  }
 }
 
 class _TopBtn extends StatelessWidget {
@@ -1759,7 +1743,8 @@ class _TopBtn extends StatelessWidget {
       );
 }
 
-/// 全屏底部：进度 + 播放/下一集 + 弹幕开关 + 发弹幕 + 片头片尾 / 倍速 / 播放源 / 选集。
+/// 全屏底部：进度 + 播放/下一集 + 弹幕开关 + 片头片尾 / 倍速 / 播放源 / 选集。
+/// 「发弹幕」占位框和重复的弹幕图标已移除（点了没有任何反应）。
 class _FullBottom extends StatelessWidget {
   _FullBottom({
     required this.player,
@@ -1851,29 +1836,7 @@ class _FullBottom extends StatelessWidget {
                         size: 21,
                         color: danmakuOn ? Colors.white : Colors.white54),
                   ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: onToggleDanmaku,
-                    child: Icon(Icons.chat_bubble_outline_rounded,
-                        size: 20,
-                        color: danmakuOn ? Colors.white : Colors.white54),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Container(
-                      height: 34,
-                      alignment: Alignment.centerLeft,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white24,
-                        borderRadius: BorderRadius.circular(17),
-                      ),
-                      child: const Text('点我发送弹幕',
-                          style: TextStyle(
-                              fontSize: 12, color: Colors.white70)),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
+                  const Spacer(),
                   _TextBtn('片头/片尾', () => _pickSkip(context)),
                   _TextBtn('倍速', () => _pickRate(context)),
                   _TextBtn('播放源', onSources),

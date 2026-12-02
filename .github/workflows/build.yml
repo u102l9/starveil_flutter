@@ -38,6 +38,8 @@ jobs:
           python3 tools/test_android_patch.py
           echo "--- Gradle 429 限流退避回归 ---"
           python3 tools/test_gradle_429_retry.py
+          echo "--- 播放器滑动 seek / 无用控件清理回归 ---"
+          python3 tools/test_seek_gesture.py
           echo "--- WebSocket 协议端到端 ---"
           python3 -m pip install --quiet websockets
           python3 tools/watch_protocol_test.py
@@ -182,6 +184,7 @@ jobs:
           python tools/test_watch_flow.py
           python tools/test_windows_encoding.py
           python tools/test_gradle_429_retry.py
+          python tools/test_seek_gesture.py
 
       - name: 语法自检（仅 error 判失败）
         shell: bash

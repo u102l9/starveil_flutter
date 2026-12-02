@@ -6,8 +6,8 @@ import 'package:provider/provider.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_response.dart';
 import '../core/platform/capabilities.dart';
-import '../core/platform/native_bridge.dart';
 import '../models/entities.dart';
+import '../shared/player_seek_gesture.dart';
 import '../shared/video_loading.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
@@ -111,6 +111,14 @@ class _PlayerPageState extends State<PlayerPage>
       'seconds': _seconds,
       'position': pos < 0 ? 0 : pos,
     }).ignore();
+  }
+
+  /// 左右滑动松手：seek 一次并立刻上报观看进度，不必等 10 秒定时器。
+  void _seekTo(Duration target) {
+    try {
+      _player.seek(target);
+    } catch (_) {}
+    _reportProgress();
   }
 
   Future<void> _restoreProgress() async {
@@ -321,13 +329,6 @@ class _PlayerPageState extends State<PlayerPage>
         appBar: BrandTopBar(
           title: widget.title,
           showBack: true,
-          actions: <Widget>[
-            if (Capabilities.castDlna)
-              BarIcon(
-                icon: Icons.cast_rounded,
-                onTap: () => NativeBridge.cast(widget.url, widget.title),
-              ),
-          ],
         ),
         body: FutureBuilder<_Resolved>(
           future: _future,
@@ -364,6 +365,7 @@ class _PlayerPageState extends State<PlayerPage>
               surfaceEpoch: _surfaceEpoch,
               onTap: _toggleControls,
               onDoubleTap: _togglePlay,
+              onSeek: _seekTo,
             );
           },
         ),
@@ -418,6 +420,7 @@ class _PlayerBody extends StatelessWidget {
     this.surfaceEpoch = 0,
     this.onTap,
     this.onDoubleTap,
+    this.onSeek,
   });
   final VideoController controller;
   final Player player;
@@ -434,6 +437,7 @@ class _PlayerBody extends StatelessWidget {
   final int surfaceEpoch;
   final VoidCallback? onTap;
   final VoidCallback? onDoubleTap;
+  final ValueChanged<Duration>? onSeek;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -442,10 +446,11 @@ class _PlayerBody extends StatelessWidget {
             child: Stack(
               children: <Widget>[
                 Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  child: PlayerSeekGesture(
+                    player: player,
                     onTap: onTap,
                     onDoubleTap: onDoubleTap,
+                    onSeek: onSeek,
                     child: VideoLoadWatcher(
                       player: player,
                       onRetry: onRetry,

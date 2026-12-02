@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:provider/provider.dart';
 import '../../core/network/api_response.dart';
+import '../../shared/player_seek_gesture.dart';
 import '../../shared/video_loading.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -38,6 +39,8 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
   bool _syncRateActive = false;
   bool _dragging = false;
   double _dragValue = 0;
+  /// 画面左右滑动期间也让锚点同步让路（不与进度条 Slider 的 _dragging 混用）。
+  bool _gestureDragging = false;
   final double _rate = 1.0;
   bool _fullscreen = false;
   String _mediaKey = '';
@@ -250,7 +253,8 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
 
   /// 锚点同步：本地插值 + 分级微调，缓冲/拖动时让路。
   void _applyWatchSync() {
-    if (!_s.inRoom || _loading || _error.isNotEmpty || _dragging) return;
+    if (!_s.inRoom || _loading || _error.isNotEmpty || _dragging ||
+        _gestureDragging) return;
     final WatchAnchor? a = _s.anchor;
     if (a == null) return;
     try {
@@ -312,6 +316,14 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
       _player.seek(Duration(milliseconds: ms));
     } catch (_) {}
     _submitAnchor(t: ms / 1000.0);
+  }
+
+  /// 左右滑动松手：seek 一次并向房间提交新锚点，拖动中不逐帧发。
+  void _seekTo(Duration target) {
+    try {
+      _player.seek(target);
+    } catch (_) {}
+    _submitAnchor(t: target.inMilliseconds / 1000.0);
   }
 
   void _setFullscreen(bool value) {
@@ -401,10 +413,16 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
           fit: StackFit.expand,
           children: <Widget>[
             Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              child: PlayerSeekGesture(
+                player: _player,
                 onTap: _toggleControlsVisibility,
                 onDoubleTap: _togglePlay,
+                onSeek: _seekTo,
+                onDragStart: () {
+                  _gestureDragging = true;
+                  _showControls();
+                },
+                onDragEnd: () => _gestureDragging = false,
                 child: VideoLoadWatcher(
                   player: _player,
                   poster: poster,
@@ -539,11 +557,10 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
 }
 
 class _Ctl extends StatelessWidget {
-  const _Ctl(this.icon, this.onTap, {this.big = false, this.active = false});
+  const _Ctl(this.icon, this.onTap, {this.big = false});
   final IconData icon;
   final VoidCallback onTap;
   final bool big;
-  final bool active;
 
   @override
   Widget build(BuildContext context) => GestureDetector(
@@ -553,7 +570,7 @@ class _Ctl extends StatelessWidget {
           child: Icon(
             icon,
             size: big ? 32 : 22,
-            color: active ? Brand.accent : Brand.sub,
+            color: Brand.sub,
           ),
         ),
       );
