@@ -106,6 +106,15 @@ function anchorMsg(array $a): array
     ];
 }
 
+/**
+ * 房间是否允许普通成员修改观看进度。
+ * 老房间没有这个键 → 默认开放，避免旧客户端突然失去进度控制。
+ */
+function roomAllowSeek(array $room): bool
+{
+    return !array_key_exists('allow_seek', $room) || (bool)$room['allow_seek'];
+}
+
 /** 发一个未掩码的 text 帧（服务端 -> 客户端）。 */
 function wsSend($conn, string $payload): void
 {
@@ -267,6 +276,7 @@ function handleMessage(string $cid, array $m, array &$clients, array &$rooms, in
             'created' => time(),
             'history' => [],
             'owner_token' => bin2hex(random_bytes(8)),
+            'allow_seek' => true,
             'seq' => 0,
         ];
         addRoomHistory($rooms[$code], [
@@ -280,6 +290,7 @@ function handleMessage(string $cid, array $m, array &$clients, array &$rooms, in
             'members' => membersOf($rooms[$code], $clients),
             'max' => $maxMembers,
             'owner_token' => $rooms[$code]['owner_token'],
+            'allow_seek' => roomAllowSeek($rooms[$code]),
             'history' => roomHistory($rooms[$code]),
         ]);
         return;
@@ -318,6 +329,7 @@ function handleMessage(string $cid, array $m, array &$clients, array &$rooms, in
             'members' => membersOf($rooms[$code], $clients),
             'max' => $maxMembers,
             'owner_token' => $rooms[$code]['owner'] === $cid ? $realToken : '',
+            'allow_seek' => roomAllowSeek($rooms[$code]),
             'history' => roomHistory($rooms[$code]),
         ]);
         if (!$already) {
@@ -354,6 +366,12 @@ function handleMessage(string $cid, array $m, array &$clients, array &$rooms, in
     }
 
     if ($t === 'anchor') {
+        // 房主锁定进度后，普通成员提交的锚点一律不采纳：
+        // 只把当前权威锚点回给它，让客户端立刻对齐，不改房间状态。
+        if (!roomAllowSeek($rooms[$code]) && $rooms[$code]['owner'] !== $cid) {
+            sendJson($conn, anchorMsg($rooms[$code]['anchor']));
+            return;
+        }
         // 只接受版本更新：单调递增的 ver 覆盖旧值，服务端打自己的时间戳。
         $inVer = (int)($m['ver'] ?? 0);
         if ($inVer <= $rooms[$code]['ver']) {
@@ -374,6 +392,26 @@ function handleMessage(string $cid, array $m, array &$clients, array &$rooms, in
         ];
         broadcast($code, anchorMsg($rooms[$code]['anchor']),
             $clients, $rooms, $cid);
+        return;
+    }
+
+    if ($t === 'set_permission') {
+        // 只有房主能开关「成员可调整观看进度」，变更写入房间历史并全员广播。
+        if ($rooms[$code]['owner'] !== $cid) {
+            sendJson($conn, ['t' => 'error', 'msg' => '只有房主可以设置进度权限']);
+            return;
+        }
+        $allow = (bool)($m['allow_seek'] ?? true);
+        $rooms[$code]['allow_seek'] = $allow;
+        addRoomHistory($rooms[$code], [
+            'seq' => (int)($rooms[$code]['seq'] ?? 0), 'kind' => 'system',
+            'text' => $allow
+                ? '房主已开放成员调整观看进度'
+                : '房主已锁定观看进度（仅房主可调）',
+            'ts' => nowMs(),
+        ]);
+        broadcast($code, ['t' => 'permission_changed',
+            'allow_seek' => $allow], $clients, $rooms);
         return;
     }
 

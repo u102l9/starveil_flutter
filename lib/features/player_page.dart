@@ -8,6 +8,7 @@ import '../core/network/api_response.dart';
 import '../core/platform/capabilities.dart';
 import '../models/entities.dart';
 import '../shared/player_seek_gesture.dart';
+import '../shared/responsive.dart';
 import '../shared/video_loading.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
@@ -329,8 +330,67 @@ class _PlayerPageState extends State<PlayerPage>
         appBar: BrandTopBar(
           title: widget.title,
           showBack: true,
+          actions: <Widget>[
+            // 从老入口误进直接播放页时，一键回到有播放源/选集/猜你喜欢的详情页。
+            if (widget.vodId > 0)
+              BarIcon(
+                icon: Icons.info_outline_rounded,
+                onTap: () => context.push('/detail/${widget.vodId}'),
+              ),
+          ],
         ),
-        body: FutureBuilder<_Resolved>(
+        body: isWideDesktop(context)
+            ? LayoutBuilder(
+                builder: (BuildContext c, BoxConstraints cs) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(child: _playerSection()),
+                    Container(width: 1, color: Brand.line),
+                    SizedBox(
+                      width: desktopRoomSideWidth(cs.maxWidth),
+                      child: _desktopSide(),
+                    ),
+                  ],
+                ),
+              )
+            : _playerSection(),
+      );
+
+  /// 桌面右侧：明确告诉用户这是「直接播放」，并给出详情页入口。
+  Widget _desktopSide() => Container(
+        color: Brand.surface,
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('正在播放',
+                style: TextStyle(fontSize: 11, color: Brand.faint)),
+            const SizedBox(height: 10),
+            Text(widget.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16, color: Brand.text)),
+            if (widget.sourceName.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 8),
+              Text('播放源：${widget.sourceName}',
+                  style: TextStyle(fontSize: 12, color: Brand.sub)),
+            ],
+            const SizedBox(height: 22),
+            if (widget.vodId > 0)
+              SoftButton(
+                label: '查看影片详情 / 换集',
+                icon: Icons.info_outline_rounded,
+                onTap: () => context.push('/detail/${widget.vodId}'),
+              ),
+            const Spacer(),
+            Text('画面左右滑动：快进 / 后退\n双击：播放 / 暂停',
+                style: TextStyle(
+                    fontSize: 11.5, color: Brand.faint, height: 1.7)),
+          ],
+        ),
+      );
+
+  Widget _playerSection() => FutureBuilder<_Resolved>(
           future: _future,
           builder: (BuildContext c, AsyncSnapshot<_Resolved> s) {
             if (s.connectionState != ConnectionState.done) {
@@ -368,8 +428,7 @@ class _PlayerPageState extends State<PlayerPage>
               onSeek: _seekTo,
             );
           },
-        ),
-      );
+        );
 }
 
 /// 播放失败：只说结果，不暴露线路采用的播放方式，也不提供方式切换。

@@ -28,6 +28,7 @@ SCRIPTS = [
     'tools/test_android_patch.py',
     'tools/test_gradle_429_retry.py',
     'tools/test_seek_gesture.py',
+    'tools/test_desktop_room.py',
     'tools/test_watch_flow.py',
     'tools/watch_protocol_test.py',
     'ci/patch_android.py',

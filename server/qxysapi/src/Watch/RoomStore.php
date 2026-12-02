@@ -82,6 +82,7 @@ final class RoomStore
             'history' => [], 'members' => [], 'media' => [],
             'anchor' => self::anchorMsg(self::freshAnchor()),
             'owner' => '', 'max' => self::MAX_MEMBERS,
+            'allow_seek' => true,
         ];
         if ($code === '' || !preg_match('/^[A-Z0-9]{4,12}$/', $code)) {
             return $empty;
@@ -112,7 +113,18 @@ final class RoomStore
                 ? $state['anchor'] : self::freshAnchor()),
             'owner' => (string)($state['owner'] ?? ''),
             'max' => self::MAX_MEMBERS,
+            'allow_seek' => self::allowSeekOf($state),
         ];
+    }
+
+    /**
+     * 房间是否允许普通成员修改观看进度。
+     * 老房间文件没有这个键 → 默认开放，避免覆盖旧数据后行为突变。
+     */
+    private static function allowSeekOf(array $state): bool
+    {
+        return !array_key_exists('allow_seek', $state)
+            || (bool)$state['allow_seek'];
     }
 
     private static function nowMs(): int
@@ -349,6 +361,7 @@ final class RoomStore
                     'events' => [],
                     'history' => [],
                     'owner_token' => bin2hex(random_bytes(8)),
+                    'allow_seek' => true,
                     'seq' => 0,
                     'cursors' => [],
                     'touch' => time(),
@@ -370,6 +383,7 @@ final class RoomStore
                     'members' => self::membersOf($state),
                     'max' => self::MAX_MEMBERS,
                     'owner_token' => $state['owner_token'],
+                    'allow_seek' => self::allowSeekOf($state),
                     'history' => self::historyOf($state),
                 ]);
                 self::emit($state, '*', [
@@ -418,6 +432,7 @@ final class RoomStore
                     'members' => self::membersOf($state),
                     'max' => self::MAX_MEMBERS,
                     'owner_token' => $state['owner'] === $cid ? $realToken : '',
+                    'allow_seek' => self::allowSeekOf($state),
                     // 完整房间信息：加入时直接带上房主没关闭之前的全部聊天/系统消息。
                     // 放在 joined 里而不是单独发一条事件，避免推高 seq 让客户端漏收后续消息。
                     'history' => self::historyOf($state),
@@ -450,22 +465,48 @@ final class RoomStore
             if ($t === 'ping') {
                 self::emit($state, $cid, ['t' => 'pong', 'ts' => self::nowMs()]);
             } elseif ($t === 'anchor') {
-                $ver = (int)($m['ver'] ?? 0);
-                if ($ver > (int)$state['ver']) {
-                    $time = 0.0;
-                    if (isset($m['time']) && is_numeric($m['time'])) {
-                        $time = (float)$m['time'];
-                    } elseif (isset($m['t']) && is_numeric($m['t'])) {
-                        $time = (float)$m['t']; // 兼容老客户端
+                // 房主锁定进度后，普通成员提交的锚点一律不采纳：
+                // 只把当前权威锚点回给它，让客户端立刻对齐，不改房间状态。
+                if (!self::allowSeekOf($state) && $state['owner'] !== $cid) {
+                    self::emit($state, $cid, self::anchorMsg($state['anchor']));
+                } else {
+                    $ver = (int)($m['ver'] ?? 0);
+                    if ($ver > (int)$state['ver']) {
+                        $time = 0.0;
+                        if (isset($m['time']) && is_numeric($m['time'])) {
+                            $time = (float)$m['time'];
+                        } elseif (isset($m['t']) && is_numeric($m['t'])) {
+                            $time = (float)$m['t']; // 兼容老客户端
+                        }
+                        $state['ver'] = $ver;
+                        $state['anchor'] = [
+                            'playing' => (bool)($m['playing'] ?? false),
+                            'time' => $time,
+                            'ts' => self::nowMs(),
+                            'ver' => $ver,
+                        ];
+                        self::emit($state, '*', self::anchorMsg($state['anchor']));
                     }
-                    $state['ver'] = $ver;
-                    $state['anchor'] = [
-                        'playing' => (bool)($m['playing'] ?? false),
-                        'time' => $time,
+                }
+            } elseif ($t === 'set_permission') {
+                if ($state['owner'] !== $cid) {
+                    self::emit($state, $cid, [
+                        't' => 'error', 'msg' => '只有房主可以设置进度权限',
+                    ]);
+                } else {
+                    $allow = (bool)($m['allow_seek'] ?? true);
+                    $state['allow_seek'] = $allow;
+                    self::addHistory($state, [
+                        'seq' => (int)$state['seq'], 'kind' => 'system',
+                        'text' => $allow
+                            ? '房主已开放成员调整观看进度'
+                            : '房主已锁定观看进度（仅房主可调）',
                         'ts' => self::nowMs(),
-                        'ver' => $ver,
-                    ];
-                    self::emit($state, '*', self::anchorMsg($state['anchor']));
+                    ]);
+                    self::emit($state, '*', [
+                        't' => 'permission_changed',
+                        'allow_seek' => $allow,
+                    ]);
                 }
             } elseif ($t === 'sync_request') {
                 self::emit($state, $cid, self::anchorMsg($state['anchor']));

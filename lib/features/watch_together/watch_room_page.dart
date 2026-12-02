@@ -2,16 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../shared/responsive.dart';
 import '../../shared/widgets.dart';
 import '../../theme.dart';
 import 'room_client.dart';
 import 'room_player.dart';
+import 'room_player_host.dart';
 
-/// 房间页（v7.3）：**视频在上、房间消息在下**。
+/// 房间页：**手机视频在上/消息在下，桌面宽屏视频占左侧大区/消息在右侧**。
 ///
 /// 进房间直接播放并同步，不再显示一大堆卡片、也不再「进入播放」跳回
-/// 原来的详情播放页。邀请码、人数、同步位置都压成一条状态栏，
-/// 下半屏整块留给房间消息（v7.4 起不再有语音采集）。
+/// 原来的详情播放页。邀请码、人数、同步位置都压成一条状态栏。
+/// 桌面端左右布局解决「视频只显示一部分、下面东西全看不到」的问题；
+/// 播放器由 RoomPlayerHost 跨页面保活，pop 再进来不会从头播。
+/// 房主可在「更多」里开关成员修改观看进度的权限（v7.6）。
 class WatchRoomPage extends StatefulWidget {
   WatchRoomPage({super.key});
   @override
@@ -24,6 +28,8 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
   late final WatchSession _session = context.read<WatchSession>();
   Set<String> _knownMembers = <String>{};
   String _mediaKey = '';
+  /// 全屏时整页只放播放器（由页面持有，避免嵌在 Row 里的 Scaffold 只占一角）。
+  bool _videoFullscreen = false;
 
   @override
   void initState() {
@@ -83,6 +89,9 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
           .showSnackBar(SnackBar(content: Text(s.error)));
     }
     if (!s.inRoom && s.code.isEmpty) {
+      // 房间关闭 / 成员离开：彻底释放保活 Player。
+      // 「只是 pop 页面」不会走到这里，所以进度仍然连续。
+      RoomPlayerHost.instance.release();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
@@ -130,6 +139,30 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
         ),
       );
     }
+    // 真全屏：整页 body 只有播放器，不嵌在 Row/Column 里。
+    // 桌面端按 Esc 也能退出（app 级的 Esc=pop 会把整个房间页关掉）。
+    if (_videoFullscreen) {
+      return CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (mounted) setState(() => _videoFullscreen = false);
+          },
+        },
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            backgroundColor: Colors.black,
+            body: RoomVideoPane(
+              session: s,
+              layout: RoomPaneLayout.fill,
+              fullscreen: true,
+              onFullscreenChanged: (bool v) =>
+                  setState(() => _videoFullscreen = v),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: BrandTopBar(
         title: '一起看 · ${s.code}',
@@ -149,16 +182,94 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
               onTap: () => s.requestSync()),
         ],
       ),
-      body: Column(
+      body: isWideDesktop(context)
+          ? _desktopBody(s)
+          : Column(
+              children: <Widget>[
+                // ① 视频（自带加载动画、同步、精简控制条、全屏）
+                RoomVideoPane(
+                  session: s,
+                  onFullscreenChanged: (bool v) =>
+                      setState(() => _videoFullscreen = v),
+                ),
+                // ② 紧凑状态栏
+                _statusBar(s),
+                // ③ 视频下面就是房间消息
+                Expanded(child: _messageList()),
+                // ④ 输入行
+                _composer(s),
+              ],
+            ),
+    );
+  }
+
+  /// 桌面宽屏：左侧大区整块给视频（fill 布局，不再有 16:9 把内容顶掉），
+  /// 右侧固定宽度放状态 / 权限 / 房间消息 / 输入。视频自带全屏入口。
+  Widget _desktopBody(WatchSession s) => LayoutBuilder(
+        builder: (BuildContext c, BoxConstraints cs) => Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(
+              child: RoomVideoPane(
+                session: s,
+                layout: RoomPaneLayout.fill,
+                onFullscreenChanged: (bool v) =>
+                    setState(() => _videoFullscreen = v),
+              ),
+            ),
+            Container(width: 1, color: Brand.line),
+            SizedBox(
+              width: desktopRoomSideWidth(cs.maxWidth),
+              child: Column(
+                children: <Widget>[
+                  _statusBar(s),
+                  _permissionBar(s),
+                  Expanded(child: _messageList()),
+                  _composer(s),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  /// 房主权限开关：只有房主能改，成员侧只显示当前状态。
+  Widget _permissionBar(WatchSession s) {
+    final bool allow = s.allowSeek;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: Brand.surfaceHigh,
+        border: Border(bottom: BorderSide(color: Brand.line)),
+      ),
+      child: Row(
         children: <Widget>[
-          // ① 视频（自带加载动画、同步、精简控制条、全屏）
-          RoomVideoPane(session: s),
-          // ② 紧凑状态栏
-          _statusBar(s),
-          // ③ 视频下面就是房间消息
-          Expanded(child: _messageList()),
-          // ④ 输入行
-          _composer(s),
+          Icon(allow ? Icons.tune_rounded : Icons.lock_outline_rounded,
+              size: 14, color: allow ? Brand.sub : Brand.accent),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(s.seekPermissionLabel,
+                style: TextStyle(fontSize: 11.5, color: Brand.text)),
+          ),
+          if (s.isOwner)
+            GestureDetector(
+              onTap: () => s.setSeekPermission(!allow),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: allow ? Brand.surface : Brand.accentSoft,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                      color: allow ? Brand.line : Brand.accent),
+                ),
+                child: Text(allow ? '锁定进度' : '开放进度',
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        color: allow ? Brand.sub : Brand.accent)),
+              ),
+            ),
         ],
       ),
     );
@@ -380,6 +491,29 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
                 s.requestSync();
               },
             ),
+            // 房主权限：成员能否修改观看进度（拖进度条 / 滑动 seek / ±10 秒）。
+            // 成员侧不显示开关，只在顶部状态栏看当前状态。
+            if (s.isOwner)
+              SwitchListTile(
+                secondary: Icon(
+                    s.allowSeek
+                        ? Icons.tune_rounded
+                        : Icons.lock_outline_rounded,
+                    color: s.allowSeek ? Brand.sub : Brand.accent),
+                title: Text('成员可调整观看进度',
+                    style: TextStyle(fontSize: 12.5, color: Brand.text)),
+                subtitle: Text(
+                    s.allowSeek
+                        ? '关闭后仅房主能拖进度条 / 快进后退'
+                        : '当前仅房主可调整，成员进度会被锁定',
+                    style: TextStyle(fontSize: 10.5, color: Brand.faint)),
+                value: s.allowSeek,
+                activeColor: Brand.accent,
+                onChanged: (bool v) {
+                  s.setSeekPermission(v);
+                  if (mounted) setState(() {});
+                },
+              ),
             ListTile(
               leading: Icon(
                   s.isOwner ? Icons.close_rounded : Icons.exit_to_app_rounded,
@@ -404,6 +538,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
   }
 
   Future<void> _leave(WatchSession s) async {
+    RoomPlayerHost.instance.release();
     await s.leaveRoom();
   }
 
@@ -430,6 +565,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
       ),
     );
     if (ok == true) {
+      RoomPlayerHost.instance.release();
       await s.closeRoom();
     }
   }

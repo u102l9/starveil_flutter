@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'core/config/app_config.dart';
+import 'core/platform/capabilities.dart';
 import 'features/detail_page.dart';
 import 'features/feedback_page.dart';
 import 'features/urge_page.dart';
@@ -142,11 +143,18 @@ GoRouter _buildRouter() => GoRouter(
               _transition(s, WatchRoomPage()),
         ),
         GoRoute(
+          // 遗留的「直接播放」入口：仓库里已经没有任何地方 push 到这里，
+          // 但桌面端从旧版本 / 外部链接误入时会只看到一块光秃秃的播放器。
+          // 桌面端一律落到详情页（自带播放器 + 影片信息 + 播放源 + 猜你喜欢）。
           path: '/player',
           pageBuilder: (_, GoRouterState s) {
             final Map<String, dynamic> m =
                 (s.extra as Map?)?.cast<String, dynamic>() ??
                     <String, dynamic>{};
+            final int legacyVodId = m['vodId'] is int ? m['vodId'] as int : 0;
+            if (Capabilities.isDesktop && legacyVodId > 0) {
+              return _transition(s, DetailPage(id: legacyVodId));
+            }
             return _transition(
               s,
               PlayerPage(

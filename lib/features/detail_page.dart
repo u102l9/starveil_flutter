@@ -11,6 +11,7 @@ import '../core/network/api_response.dart';
 import '../core/platform/capabilities.dart';
 import '../models/entities.dart';
 import '../shared/player_seek_gesture.dart';
+import '../shared/responsive.dart';
 import '../shared/video_loading.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
@@ -201,6 +202,26 @@ class _MovieBodyState extends State<_MovieBody>
     } catch (_) {}
   }
 
+  // ---- 一起看：房主可锁定「成员修改观看进度」 ----------------------------
+  /// 不在房间里、或房主开放了进度权限、或自己就是房主 → 可以 seek / 暂停。
+  bool get _canSeek {
+    final WatchSession? ws = _watch;
+    return ws == null || !ws.inRoom || ws.canSeekProgress;
+  }
+
+  int _lastLockTip = 0;
+
+  void _lockTip() {
+    if (!mounted) return;
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastLockTip < 1500) return;
+    _lastLockTip = now;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
+      content: Text('房主已锁定观看进度，仅房主可调整'),
+      duration: Duration(milliseconds: 1200),
+    ));
+  }
+
   // ---- 控件显隐 ----------------------------------------------------------
   void _resetHideTimer() {
     _hideTimer?.cancel();
@@ -229,7 +250,13 @@ class _MovieBodyState extends State<_MovieBody>
   }
 
   /// 双击画面 = 播放 / 暂停；同时提交房间锚点并顺手把控件亮出来。
+  /// 房主锁定进度后，普通成员在房间里不能改变播放状态。
   void _togglePlay() {
+    if (!_canSeek) {
+      _lockTip();
+      _showControls();
+      return;
+    }
     bool next;
     try {
       next = !_player.state.playing;
@@ -555,7 +582,12 @@ class _MovieBodyState extends State<_MovieBody>
 
   /// 左右滑动松手：只 seek 一次，同时同步房间锚点与观看进度。
   /// 拖动过程由 PlayerSeekGesture 本地预览，不逐帧提交。
+  /// 房主锁定进度时普通成员直接被拦（含 90 秒快进 / 片头片尾）。
   void _seekTo(Duration target) {
+    if (!_canSeek) {
+      _lockTip();
+      return;
+    }
     try {
       _player.seek(target);
     } catch (_) {}
@@ -668,26 +700,79 @@ class _MovieBodyState extends State<_MovieBody>
     return Scaffold(
       backgroundColor: Brand.bg,
       body: SafeArea(
-        child: Column(
-          children: <Widget>[
-            _topBar(),
-            AspectRatio(
-              aspectRatio: _wideFit ? 1.4 : 16 / 9,
-              child: _playerArea(),
-            ),
-            _tabs(),
-            Expanded(
-              child: IndexedStack(
-                index: _tab,
-                children: <Widget>[_detailTab(), _commentTab()],
-              ),
-            ),
-            _bottomActions(),
-          ],
-        ),
+        child: isWideDesktop(context) ? _desktopBody() : _mobileBody(),
       ),
     );
   }
+
+  /// 手机 / 窄窗口：顶部播放器 + 详情/评论 + 底部操作条（原结构）。
+  Widget _mobileBody() => Column(
+        children: <Widget>[
+          _topBar(),
+          AspectRatio(
+            aspectRatio: _wideFit ? 1.4 : 16 / 9,
+            child: _playerArea(),
+          ),
+          _tabs(),
+          Expanded(
+            child: IndexedStack(
+              index: _tab,
+              children: <Widget>[_detailTab(), _commentTab()],
+            ),
+          ),
+          _bottomActions(),
+        ],
+      );
+
+  /// 桌面宽屏：**左上播放器，右侧影片信息 / 播放源 / 选集 / 猜你喜欢**。
+  ///
+  /// 原来整页 Column 里塞 AspectRatio(16/9)：窗口一宽，播放器高度就超过
+  /// 可用高度，下面的详情/评论全被挤没、视频本身也被裁掉一截。
+  /// 这里改成左右 Row，左侧播放器用 Expanded + Center + AspectRatio
+  /// 按可用高度自适应缩放，右侧独立滚动。
+  Widget _desktopBody() => LayoutBuilder(
+        builder: (BuildContext c, BoxConstraints cs) {
+          final double leftW = desktopLeftWidth(cs.maxWidth);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              SizedBox(
+                width: leftW,
+                child: Column(
+                  children: <Widget>[
+                    _topBar(),
+                    Expanded(
+                      child: Container(
+                        color: Colors.black,
+                        alignment: Alignment.center,
+                        child: AspectRatio(
+                          aspectRatio: _wideFit ? 1.4 : 16 / 9,
+                          child: _playerArea(),
+                        ),
+                      ),
+                    ),
+                    _bottomActions(),
+                  ],
+                ),
+              ),
+              Container(width: 1, color: Brand.line),
+              Expanded(
+                child: Column(
+                  children: <Widget>[
+                    _tabs(),
+                    Expanded(
+                      child: IndexedStack(
+                        index: _tab,
+                        children: <Widget>[_detailTab(), _commentTab()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      );
 
   Widget _topBar() => SizedBox(
         height: 48,
@@ -826,6 +911,8 @@ class _MovieBodyState extends State<_MovieBody>
                         _submitWatchAnchor(playing: next),
                     onSeek: (double t) => _submitWatchAnchor(t: t),
                     onDragging: (bool v) => _draggingSeek = v,
+                    canSeek: _canSeek,
+                    onLocked: _lockTip,
                   ),
                 ),
             ],
@@ -1365,6 +1452,8 @@ class _MovieBodyState extends State<_MovieBody>
                   onToggle: (bool next) => _submitWatchAnchor(playing: next),
                   onSeek: (double t) => _submitWatchAnchor(t: t),
                   onDragging: (bool v) => _draggingSeek = v,
+                  canSeek: _canSeek,
+                  onLocked: _lockTip,
                 ),
               ),
             ],
@@ -1465,12 +1554,16 @@ class _InlineControls extends StatelessWidget {
     this.onToggle,
     this.onSeek,
     this.onDragging,
+    this.canSeek = true,
+    this.onLocked,
   });
   final Player player;
   final VoidCallback onFullscreen;
   final void Function(bool)? onToggle;
   final void Function(double)? onSeek;
   final ValueChanged<bool>? onDragging;
+  final bool canSeek;
+  final VoidCallback? onLocked;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1490,6 +1583,10 @@ class _InlineControls extends StatelessWidget {
               builder: (BuildContext c, AsyncSnapshot<bool> s) =>
                   GestureDetector(
                 onTap: () {
+                  if (!canSeek) {
+                    if (onLocked != null) onLocked!();
+                    return;
+                  }
                   final bool next = !(s.data == true);
                   if (next) {
                     player.play();
@@ -1503,7 +1600,7 @@ class _InlineControls extends StatelessWidget {
                         ? Icons.pause_rounded
                         : Icons.play_arrow_rounded,
                     size: 24,
-                    color: Colors.white),
+                    color: canSeek ? Colors.white : Colors.white38),
               ),
             ),
             const SizedBox(width: 8),
@@ -1513,6 +1610,7 @@ class _InlineControls extends StatelessWidget {
                 compact: true,
                 onSeek: onSeek,
                 onDragging: onDragging,
+                enabled: canSeek,
               ),
             ),
             const SizedBox(width: 8),
@@ -1533,11 +1631,14 @@ class _SeekRow extends StatefulWidget {
     this.compact = false,
     this.onSeek,
     this.onDragging,
+    this.enabled = true,
   });
   final Player player;
   final bool compact;
   final void Function(double)? onSeek;
   final ValueChanged<bool>? onDragging;
+  /// 房主锁定进度时置 false：Slider 直接禁用，拖动不会触发 seek。
+  final bool enabled;
 
   @override
   State<_SeekRow> createState() => _SeekRowState();
@@ -1589,23 +1690,27 @@ class _SeekRowState extends State<_SeekRow> {
                           max: max > 0 ? max : 1.0,
                           activeColor: Colors.white,
                           inactiveColor: Colors.white38,
-                          onChanged: (double v) {
-                            setState(() => _dragging = v);
-                            if (widget.onDragging != null) {
-                              widget.onDragging!(true);
-                            }
-                          },
-                          onChangeEnd: (double v) {
-                            _dragging = null;
-                            if (widget.onDragging != null) {
-                              widget.onDragging!(false);
-                            }
-                            widget.player
-                                .seek(Duration(milliseconds: v.toInt()));
-                            if (widget.onSeek != null) {
-                              widget.onSeek!(v / 1000.0);
-                            }
-                          },
+                          onChanged: widget.enabled
+                              ? (double v) {
+                                  setState(() => _dragging = v);
+                                  if (widget.onDragging != null) {
+                                    widget.onDragging!(true);
+                                  }
+                                }
+                              : null,
+                          onChangeEnd: widget.enabled
+                              ? (double v) {
+                                  _dragging = null;
+                                  if (widget.onDragging != null) {
+                                    widget.onDragging!(false);
+                                  }
+                                  widget.player
+                                      .seek(Duration(milliseconds: v.toInt()));
+                                  if (widget.onSeek != null) {
+                                    widget.onSeek!(v / 1000.0);
+                                  }
+                                }
+                              : null,
                         ),
                       ),
                     ),
@@ -1630,23 +1735,27 @@ class _SeekRowState extends State<_SeekRow> {
                       max: max > 0 ? max : 1.0,
                       activeColor: Colors.white,
                       inactiveColor: Colors.white38,
-                      onChanged: (double v) {
-                        setState(() => _dragging = v);
-                        if (widget.onDragging != null) {
-                          widget.onDragging!(true);
-                        }
-                      },
-                      onChangeEnd: (double v) {
-                        _dragging = null;
-                        if (widget.onDragging != null) {
-                          widget.onDragging!(false);
-                        }
-                        widget.player
-                            .seek(Duration(milliseconds: v.toInt()));
-                        if (widget.onSeek != null) {
-                          widget.onSeek!(v / 1000.0);
-                        }
-                      },
+                      onChanged: widget.enabled
+                          ? (double v) {
+                              setState(() => _dragging = v);
+                              if (widget.onDragging != null) {
+                                widget.onDragging!(true);
+                              }
+                            }
+                          : null,
+                      onChangeEnd: widget.enabled
+                          ? (double v) {
+                              _dragging = null;
+                              if (widget.onDragging != null) {
+                                widget.onDragging!(false);
+                              }
+                              widget.player
+                                  .seek(Duration(milliseconds: v.toInt()));
+                              if (widget.onSeek != null) {
+                                widget.onSeek!(v / 1000.0);
+                              }
+                            }
+                          : null,
                     ),
                   ),
                   Padding(
@@ -1760,6 +1869,8 @@ class _FullBottom extends StatelessWidget {
     this.onToggle,
     this.onSeek,
     this.onDragging,
+    this.canSeek = true,
+    this.onLocked,
   });
   final Player player;
   final double rate;
@@ -1774,6 +1885,8 @@ class _FullBottom extends StatelessWidget {
   final void Function(bool)? onToggle;
   final void Function(double)? onSeek;
   final ValueChanged<bool>? onDragging;
+  final bool canSeek;
+  final VoidCallback? onLocked;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1794,6 +1907,7 @@ class _FullBottom extends StatelessWidget {
                 player: player,
                 onSeek: onSeek,
                 onDragging: onDragging,
+                enabled: canSeek,
               ),
               const SizedBox(height: 4),
               Row(
@@ -1804,6 +1918,10 @@ class _FullBottom extends StatelessWidget {
                     builder: (BuildContext c, AsyncSnapshot<bool> s) =>
                         GestureDetector(
                       onTap: () {
+                        if (!canSeek) {
+                          if (onLocked != null) onLocked!();
+                          return;
+                        }
                         final bool next = !(s.data == true);
                         if (next) {
                           player.play();
@@ -1817,7 +1935,7 @@ class _FullBottom extends StatelessWidget {
                               ? Icons.pause_rounded
                               : Icons.play_arrow_rounded,
                           size: 28,
-                          color: Colors.white),
+                          color: canSeek ? Colors.white : Colors.white38),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1841,6 +1959,21 @@ class _FullBottom extends StatelessWidget {
                   _TextBtn('倍速', () => _pickRate(context)),
                   _TextBtn('播放源', onSources),
                   _TextBtn('选集', onEpisodes),
+                  if (!canSeek)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(Icons.lock_outline_rounded,
+                              size: 13, color: Colors.white54),
+                          SizedBox(width: 3),
+                          Text('进度锁定',
+                              style: TextStyle(
+                                  fontSize: 10.5, color: Colors.white54)),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ],

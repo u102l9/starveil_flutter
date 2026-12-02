@@ -47,6 +47,18 @@ function findMsg(array $res, string $type): ?array
     return null;
 }
 
+/** 取本次响应里最后一条同类型帧（历史补发可能带旧帧，用这个更稳）。 */
+function lastMsg(array $res, string $type): ?array
+{
+    $found = null;
+    foreach (msgs($res) as $m) {
+        if (($m['t'] ?? '') === $type) {
+            $found = $m;
+        }
+    }
+    return $found;
+}
+
 function poll(RoomStore $s, string $cid, string $code, array $msgs = [], int $since = 0): array
 {
     return $s->poll($cid, $code, $msgs, $since);
@@ -252,6 +264,67 @@ poll($hStore, 'hOwner', $hCode, [['t' => 'close']]);
 $hAfter = $hStore->history($hCode);
 ok($hAfter['closed'] === true && $hAfter['history'] === [],
     '房主关闭后 history() 不再返回任何遗留数据');
+
+// 19. 房主进度权限：锁定期间普通成员无法篡改房间锚点（v7.6）
+$pStore = new RoomStore($dir, false);
+$pr = poll($pStore, 'pOwner', '', [['t' => 'create', 'name' => '房主',
+    'media' => ['vod_id' => 1]]]);
+$pCreated = findMsg($pr, 'created');
+$pCode = (string)($pCreated['code'] ?? '');
+ok(($pCreated['allow_seek'] ?? null) === true,
+    'created 默认开放成员调整观看进度');
+poll($pStore, 'pGuest', $pCode,
+    [['t' => 'join', 'code' => $pCode, 'name' => '观众']]);
+
+$r = poll($pStore, 'pOwner', $pCode,
+    [['t' => 'set_permission', 'allow_seek' => false]], 0);
+$pc = lastMsg($r, 'permission_changed');
+ok($pc !== null && $pc['allow_seek'] === false,
+    '房主锁定进度后全员广播 permission_changed');
+$h = $pStore->history($pCode);
+ok(($h['allow_seek'] ?? null) === false, 'history() 反映当前进度权限');
+
+$r = poll($pStore, 'pGuest', $pCode,
+    [['t' => 'anchor', 'ver' => 9, 'playing' => true, 'time' => 999]], 0);
+$back = lastMsg($r, 'anchor');
+ok($back !== null && ($back['ver'] ?? -1) === 0 && ($back['time'] ?? -1) === 0.0,
+    '锁定期间成员收到的是权威锚点，不是自己的 seek');
+$h = $pStore->history($pCode);
+ok(($h['anchor']['ver'] ?? -1) === 0,
+    '锁定期间房间锚点版本未被成员推高');
+
+$r = poll($pStore, 'pOwner', $pCode,
+    [['t' => 'anchor', 'ver' => 1, 'playing' => true, 'time' => 30]], 0);
+ok(lastMsg($r, 'anchor') !== null, '锁定期间房主仍可提交锚点');
+$h = $pStore->history($pCode);
+ok(($h['anchor']['time'] ?? -1) == 30.0, '房主锚点写入房间状态');
+
+$r = poll($pStore, 'pGuest', $pCode,
+    [['t' => 'set_permission', 'allow_seek' => true]], 0);
+$err = lastMsg($r, 'error');
+ok($err !== null && strpos((string)($err['msg'] ?? ''), '只有房主') !== false,
+    '普通成员不能修改进度权限');
+
+$r = poll($pStore, 'pOwner', $pCode,
+    [['t' => 'set_permission', 'allow_seek' => true]], 0);
+ok(lastMsg($r, 'permission_changed') !== null, '房主可重新开放进度权限');
+poll($pStore, 'pGuest', $pCode,
+    [['t' => 'anchor', 'ver' => 2, 'playing' => false, 'time' => 55]], 0);
+$h = $pStore->history($pCode);
+ok(($h['anchor']['time'] ?? -1) == 55.0,
+    '开放后成员提交的锚点被正常采纳');
+
+$r = poll($pStore, 'pNew', $pCode,
+    [['t' => 'join', 'code' => $pCode, 'name' => '新观众']]);
+$j = findMsg($r, 'joined');
+ok(($j['allow_seek'] ?? null) === true, 'joined 下发当前进度权限');
+poll($pStore, 'pOwner', $pCode,
+    [['t' => 'set_permission', 'allow_seek' => false]], 0);
+$r = poll($pStore, 'pNew', $pCode,
+    [['t' => 'join', 'code' => $pCode, 'name' => '新观众']]);
+$j = findMsg($r, 'joined');
+ok(($j['allow_seek'] ?? null) === false, '重新加入时拿到最新的锁定权限');
+poll($pStore, 'pOwner', $pCode, [['t' => 'close']], 0);
 
 // 清理
 foreach (glob($dir . '/*') as $f) {

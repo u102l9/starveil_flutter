@@ -108,6 +108,9 @@ class WatchSession extends ChangeNotifier {
   Map<String, dynamic> media = <String, dynamic>{};
   List<WatchMember> members = <WatchMember>[];
   WatchAnchor? anchor;
+  /// 房主设置：成员是否可修改观看进度（拖进度条 / 滑动 seek / ±10 秒）。
+  /// 默认开放（保持旧行为）；房主可在房间页随时关闭，服务端是最终权威。
+  bool allowSeek = true;
   /// 房主令牌：退出页面 / 重启后重新加入房间时恢复房主身份。
   String ownerToken = '';
   /// 房间消息（聊天 + 系统提示），跨页面保留，房主 close 才清空。
@@ -135,6 +138,9 @@ class WatchSession extends ChangeNotifier {
   void Function(String from, String name, String text)? onChat;
 
   bool get inRoom => status == WatchStatus.inRoom && code.isNotEmpty;
+  /// 房主永远可以改进度；普通成员看 allowSeek。
+  bool get canSeekProgress => isOwner || allowSeek;
+  String get seekPermissionLabel => allowSeek ? '全员可调进度' : '仅房主可调进度';
   String get modeLabel => mode == WatchMode.websocket
       ? '实时 WebSocket'
       : mode == WatchMode.http
@@ -392,6 +398,8 @@ class WatchSession extends ChangeNotifier {
       media = m['media'] is Map
           ? Map<String, dynamic>.from(m['media'] as Map)
           : <String, dynamic>{};
+      // 老后端没有该字段时保持开放，不让旧版本用户突然失去进度控制。
+      allowSeek = m.containsKey('allow_seek') ? m['allow_seek'] == true : true;
       final String tok = (m['owner_token'] ?? '').toString();
       if (tok.isNotEmpty) ownerToken = tok;
       AppPrefs.saveRoomIdentity(
@@ -409,6 +417,12 @@ class WatchSession extends ChangeNotifier {
     }
     if (t == 'members') {
       _applyMembers(m['members']);
+      notifyListeners();
+      return;
+    }
+    if (t == 'permission_changed') {
+      allowSeek = m['allow_seek'] == true;
+      error = '';
       notifyListeners();
       return;
     }
@@ -573,6 +587,9 @@ class WatchSession extends ChangeNotifier {
       if (d['media'] is Map && (d['media'] as Map).isNotEmpty) {
         media = Map<String, dynamic>.from(d['media'] as Map);
       }
+      if (d.containsKey('allow_seek')) {
+        allowSeek = d['allow_seek'] == true;
+      }
       _applyAnchor(d['anchor']);
       notifyListeners();
     } catch (_) {
@@ -629,8 +646,9 @@ class WatchSession extends ChangeNotifier {
   }
 
   /// 提交新的播放锚点。注意：这里用 time 字段，绝不能再占用消息类型 t。
+  /// 房主锁定进度后，普通成员本地就不发（服务端也会拒，双保险）。
   void submitAnchor({required bool playing, required double t}) {
-    if (!inRoom) return;
+    if (!inRoom || !canSeekProgress) return;
     _ver += 1;
     _applyAnchor(<String, dynamic>{
       'playing': playing,
@@ -649,6 +667,18 @@ class WatchSession extends ChangeNotifier {
 
   void requestSync() {
     if (inRoom) _send(<String, dynamic>{'t': 'sync_request'});
+  }
+
+  /// 房主开关「成员可调整观看进度」。乐观更新，服务端广播 permission_changed
+  /// 后全员同步（包括刚加入、还没收到这条消息的成员）。
+  void setSeekPermission(bool allow) {
+    if (!inRoom || !isOwner) return;
+    allowSeek = allow;
+    notifyListeners();
+    _send(<String, dynamic>{
+      't': 'set_permission',
+      'allow_seek': allow,
+    });
   }
 
   void setMedia(Map<String, dynamic> mediaInfo) {
@@ -757,6 +787,7 @@ class WatchSession extends ChangeNotifier {
     _ver = 0;
     _pollFailCount = 0;
     isOwner = false;
+    allowSeek = true;
     members = <WatchMember>[];
     anchor = null;
     media = <String, dynamic>{};

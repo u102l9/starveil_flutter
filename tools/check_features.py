@@ -162,6 +162,35 @@ for f, label in ((dp, '详情页'), (pp, '播放页'), (rp, '房间页')):
                  '暂不支持下载', 'Icons.download_outlined'):
         ck(dead not in f, f'{label}仍残留没用的控件：{dead}')
 
+# ⑨ 桌面宽屏布局 / 一起看保活 / 房主进度权限
+resp = r('lib/shared/responsive.dart')
+host = r('lib/features/watch_together/room_player_host.dart')
+wrp = r('lib/features/watch_together/watch_room_page.dart')
+wss = r('server/qxysapi/ws/room_server.php')
+ck('isWideDesktop' in dp and '_desktopBody()' in dp and
+   '_mobileBody()' in dp, '详情页缺桌面左右布局')
+ck('isWideDesktop' in pp and '_desktopSide()' in pp,
+   '独立播放页缺桌面右侧信息栏')
+ck('isWideDesktop' in wrp and 'RoomPaneLayout.fill' in wrp,
+   '一起看房间页缺桌面左侧大画面布局')
+ck('isWideDesktop' in resp and 'desktopLeftWidth' in resp and
+   'desktopRoomSideWidth' in resp, '缺宽屏判定 / 左右宽度工具')
+ck('class RoomPlayerHost' in host and 'isCurrent(String key)' in host and
+   'void release()' in host, '缺一起看播放器跨页面保活宿主')
+ck('RoomPlayerHost.instance.player' in rp and
+   '_player.dispose()' not in rp, '房间页仍在销毁 Player（重进会从头播）')
+ck(rp.count('Positioned.fill(child: _videoLayer(origin, poster))') == 2,
+   '全屏 / 桌面 fill 的视频没有铺满容器（仍只露一角）')
+ck('bool allowSeek = true' in client and 'setSeekPermission' in client and
+   'permission_changed' in client, '客户端缺房主进度权限')
+ck('set_permission' in store and 'permission_changed' in store and
+   'set_permission' in wss and 'permission_changed' in wss,
+   'HTTP / WS 双通道缺进度权限同步')
+ck('SwitchListTile(' in wrp and 'Widget _permissionBar' in wrp,
+   '房间页缺房主进度权限开关')
+ck('enabled: canSeek' in dp and 'onChanged: _canSeek' in rp,
+   '锁定时进度条仍可拖动')
+
 print(f'功能自检｜硬问题 {len(errors)}')
 for e in errors[:30]:
     print('  FAIL ', e)

@@ -114,12 +114,14 @@ async def handler(websocket, *args):
                     "anchor": {"playing": False, "time": 0.0, "ts": now_ms(), "ver": 0},
                     "ver": 0,
                     "media": m.get("media") or {},
+                    "allow_seek": True,
                 }
                 await send(websocket, {
                     "t": "created", "code": code, "self": conn.cid,
                     "owner": True, "media": ROOMS[code]["media"],
                     "anchor": anchor_msg(ROOMS[code]["anchor"]),
                     "members": members_of(ROOMS[code]), "max": MAX_MEMBERS,
+                    "allow_seek": True,
                 })
             elif t == "join":
                 code = (m.get("code") or "").upper()
@@ -138,12 +140,18 @@ async def handler(websocket, *args):
                     "owner": room["owner"] == conn.cid, "media": room["media"],
                     "anchor": anchor_msg(room["anchor"]),
                     "members": members_of(room), "max": MAX_MEMBERS,
+                    "allow_seek": room.get("allow_seek", True),
                 })
                 await broadcast(code, {"t": "members", "members": members_of(room)},
                                 except_cid=conn.cid)
             elif t == "anchor":
                 room = ROOMS.get(conn.room)
                 if not room:
+                    continue
+                # 房主锁定进度后，普通成员提交的锚点一律不采纳，
+                # 只把当前权威锚点回给它，让客户端立刻对齐。
+                if not room.get("allow_seek", True) and room["owner"] != conn.cid:
+                    await send(websocket, anchor_msg(room["anchor"]))
                     continue
                 ver = int(m.get("ver", 0))
                 if ver <= room["ver"]:
@@ -155,6 +163,18 @@ async def handler(websocket, *args):
                                   "time": mt, "ts": now_ms(), "ver": ver}
                 await broadcast(code=conn.room, m=anchor_msg(room["anchor"]),
                                 except_cid=conn.cid)
+            elif t == "set_permission":
+                room = ROOMS.get(conn.room)
+                if not room:
+                    continue
+                if room["owner"] != conn.cid:
+                    await send(websocket, {"t": "error",
+                                           "msg": "只有房主可以设置进度权限"})
+                    continue
+                allow = bool(m.get("allow_seek", True))
+                room["allow_seek"] = allow
+                await broadcast(conn.room, {"t": "permission_changed",
+                                            "allow_seek": allow})
             elif t == "sync_request":
                 room = ROOMS.get(conn.room)
                 if room:
@@ -229,6 +249,8 @@ class MiniClient:
         self.error = ""
         self.closed = ""
         self.inbox = []
+        self.allow_seek = True
+        self.permission_events = []
 
     async def pump(self, timeout=1.0):
         try:
@@ -264,6 +286,10 @@ class MiniClient:
             self.media = m.get("media") or {}
             self._apply_anchor(m.get("anchor"))
             self.members = m.get("members") or []
+            self.allow_seek = m.get("allow_seek", True) is True
+        elif t == "permission_changed":
+            self.allow_seek = m.get("allow_seek") is True
+            self.permission_events.append(self.allow_seek)
         elif t == "members":
             self.members = m.get("members") or []
         elif t == "anchor":
@@ -385,6 +411,35 @@ async def run():
     changed = await owner.wait_until(
         lambda c: c.media.get("ei") == 7 and c.anchor and c.anchor["ver"] == 2)
     ok(changed, "房主换集后媒体与锚点版本更新")
+
+    # 房主进度权限：锁定后成员的 seek 锚点被服务端拒绝
+    await send(owner.ws, {"t": "set_permission", "allow_seek": False})
+    ok(all([await c.wait_until(lambda x: x.allow_seek is False)
+            for c in clients[:5]]),
+       "房主锁定进度后 5 名成员都收到 permission_changed")
+    await send(clients[1].ws, {"t": "anchor", "ver": 99,
+                               "playing": True, "time": 999.0})
+    await clients[1].wait_until(
+        lambda x: x.anchor and x.anchor["ver"] == 2 and x.anchor["time"] == 0.0)
+    ok(clients[1].anchor["ver"] == 2 and clients[1].anchor["time"] == 0.0,
+       "锁定期间成员提交的 seek 锚点被拒，房间进度不被篡改")
+    await send(owner.ws, {"t": "anchor", "ver": 3,
+                          "playing": True, "time": 42.0})
+    ok(await clients[1].wait_until(
+        lambda x: x.anchor and x.anchor["ver"] == 3 and x.anchor["time"] == 42.0),
+       "锁定期间房主提交的锚点仍正常广播")
+    await send(clients[1].ws, {"t": "set_permission", "allow_seek": True})
+    ok(await clients[1].wait_until(lambda x: "只有房主" in x.error),
+       "普通成员不能修改进度权限")
+    await send(owner.ws, {"t": "set_permission", "allow_seek": True})
+    ok(all([await c.wait_until(lambda x: x.allow_seek is True)
+            for c in clients[:5]]),
+       "房主重新开放后全员同步权限状态")
+    await send(clients[1].ws, {"t": "anchor", "ver": 4,
+                               "playing": False, "time": 55.0})
+    ok(await owner.wait_until(
+        lambda x: x.anchor and x.anchor["ver"] == 4 and x.anchor["time"] == 55.0),
+       "开放后成员提交的锚点被正常采纳")
 
     # 文字广播
     await send(clients[1].ws, {"t": "chat", "text": "一起看"})

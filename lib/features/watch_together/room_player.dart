@@ -11,6 +11,7 @@ import '../../shared/video_loading.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import 'room_client.dart';
+import 'room_player_host.dart';
 
 /// 房间内嵌播放器。
 ///
@@ -21,8 +22,16 @@ class RoomVideoPane extends StatefulWidget {
   const RoomVideoPane({
     super.key,
     required this.session,
+    this.layout = RoomPaneLayout.aspect,
+    this.fullscreen = false,
+    this.onFullscreenChanged,
   });
   final WatchSession session;
+  final RoomPaneLayout layout;
+  /// 全屏状态由房间页持有：全屏时整页 body 只放播放器，
+  /// 否则嵌在 Row/Column 里的 Scaffold 只能填满自己那一小块（桌面端尤其明显）。
+  final bool fullscreen;
+  final ValueChanged<bool>? onFullscreenChanged;
 
   @override
   State<RoomVideoPane> createState() => _RoomVideoPaneState();
@@ -30,8 +39,11 @@ class RoomVideoPane extends StatefulWidget {
 
 class _RoomVideoPaneState extends State<RoomVideoPane>
     with WidgetsBindingObserver {
-  late final Player _player = Player();
-  late final VideoController _controller = VideoController(_player);
+  /// 页面级不再自建 Player：由 RoomPlayerHost 跨页面保活，退出房间页
+  /// 再进来不会从头播。只有 mediaKey 变化（换片 / 换集）才重新 open。
+  Player get _player => RoomPlayerHost.instance.player;
+  VideoController get _controller => RoomPlayerHost.instance.controller;
+  int get _surfaceEpoch => RoomPlayerHost.instance.surfaceEpoch;
   Timer? _syncTimer;
   Timer? _pollTimer;
   String _error = '';
@@ -42,16 +54,29 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
   /// 画面左右滑动期间也让锚点同步让路（不与进度条 Slider 的 _dragging 混用）。
   bool _gestureDragging = false;
   final double _rate = 1.0;
-  bool _fullscreen = false;
   String _mediaKey = '';
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   bool _playing = false;
   bool _controlsVisible = true;
-  int _surfaceEpoch = 0;
   Timer? _hideTimer;
+  int _lastLockTip = 0;
 
   WatchSession get _s => widget.session;
+
+  /// 房主可以关闭「成员修改观看进度」；房主自己永远可调整。
+  bool get _canSeek => _s.canSeekProgress;
+
+  void _lockTip() {
+    if (!mounted) return;
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastLockTip < 1500) return;
+    _lastLockTip = now;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
+      content: Text('房主已锁定观看进度，仅房主可调整'),
+      duration: Duration(milliseconds: 1200),
+    ));
+  }
 
   @override
   void initState() {
@@ -105,7 +130,8 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
     if (state != AppLifecycleState.resumed || !mounted) return;
     // 后台回来重建视频纹理（Player 保留，不会从头播），再向房间要一次
     // 最新锚点，由 _applyWatchSync 把位置拉回同步点，避免全黑。
-    setState(() => _surfaceEpoch++);
+    RoomPlayerHost.instance.bumpSurface();
+    setState(() {});
     _s.requestSync();
     _showControls();
   }
@@ -117,10 +143,13 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
     _hideTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _s.removeListener(_onSession);
-    if (_fullscreen) _restoreOrientation();
-    try {
-      _player.dispose();
-    } catch (_) {}
+    if (widget.fullscreen) _restoreOrientation();
+    // 不 dispose Player：pop 房间页后进度与纹理都保留，再进来不从头播。
+    // 但先暂停，避免页面已经关掉、声音还在后台响；重新进入时
+    // _applyWatchSync 会按房间锚点恢复播放并对齐位置。
+    // 只有房间关闭 / 成员离开时由 WatchRoomPage 调 RoomPlayerHost.release()。
+    // 走宿主的 pause()：已 release 的情况下是空操作，不会白建一个 Player。
+    RoomPlayerHost.instance.pause();
     super.dispose();
   }
 
@@ -153,6 +182,18 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
 
   Future<void> _resolveAndOpen() async {
     if (!mounted) return;
+    final String key = _key();
+    // 退出房间页再进来：Player 仍活着且媒体没换 → 直接复用，
+    // 不重新 open（否则从头播），也绝不把房间锚点清零。
+    if (RoomPlayerHost.instance.isCurrent(key)) {
+      _mediaKey = key;
+      setState(() {
+        _loading = false;
+        _error = '';
+      });
+      _s.requestSync();
+      return;
+    }
     setState(() {
       _loading = true;
       _error = '';
@@ -202,13 +243,17 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
       return;
     }
     _openMedia(url, ua);
+    RoomPlayerHost.instance.markOpened(key);
+    _mediaKey = key;
     setState(() {
       _loading = false;
       _error = '';
     });
-    // 只有房主在「换片 / 换线路 / 换集」时提交新锚点；
-    // 观众进来只按房间现有锚点对齐，绝不把进度清零。
-    if (_s.isOwner && _s.inRoom) {
+    // 只有「房间刚建立、锚点还没产生」时才由房主提交 t:0。
+    // 退出页面重进、观众加入、房主换集重开都走 requestSync，
+    // 绝不把房间进度清零（日志2 的根因）。
+    if (_s.isOwner && _s.inRoom &&
+        (_s.anchor == null || _s.anchor!.ver == 0)) {
       _s.submitAnchor(playing: false, t: 0);
     } else {
       _s.requestSync();
@@ -297,6 +342,11 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
   }
 
   void _togglePlay() {
+    if (!_canSeek) {
+      _lockTip();
+      _showControls();
+      return;
+    }
     final bool next = !_playing;
     try {
       if (next) {
@@ -309,6 +359,10 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
   }
 
   void _seekBy(int sec) {
+    if (!_canSeek) {
+      _lockTip();
+      return;
+    }
     final int ms = (_position.inMilliseconds + sec * 1000)
         .clamp(0, 2147483000)
         .toInt();
@@ -320,6 +374,10 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
 
   /// 左右滑动松手：seek 一次并向房间提交新锚点，拖动中不逐帧发。
   void _seekTo(Duration target) {
+    if (!_canSeek) {
+      _lockTip();
+      return;
+    }
     try {
       _player.seek(target);
     } catch (_) {}
@@ -328,7 +386,10 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
 
   void _setFullscreen(bool value) {
     _showControls();
-    setState(() => _fullscreen = value);
+    // 交给房间页切换整页布局；自身不再持有 fullscreen 状态。
+    if (widget.onFullscreenChanged != null) {
+      widget.onFullscreenChanged!(value);
+    }
     try {
       SystemChrome.setEnabledSystemUIMode(value
           ? SystemUiMode.immersiveSticky
@@ -361,13 +422,15 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
   Widget build(BuildContext context) {
     final String origin = context.read<AppState>().origin;
     final String poster = (_s.media['vod_pic'] ?? '').toString();
-    if (_fullscreen) {
+    if (widget.fullscreen) {
       return Scaffold(
         backgroundColor: Colors.black,
         body: Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            _videoLayer(origin, poster),
+            // 必须 Positioned.fill：非定位 child 在 Stack 里拿 loose 约束，
+            // 视频只会占一小块（桌面「只显示一部分画面」的根因）。
+            Positioned.fill(child: _videoLayer(origin, poster)),
             if (_controlsVisible)
               Positioned(
                 left: 0,
@@ -393,6 +456,22 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
             ),
           ],
         ),
+      );
+    }
+    // 桌面宽屏：视频填满左侧整块区域，控制条浮在底部，右侧留给消息/权限。
+    if (widget.layout == RoomPaneLayout.fill) {
+      return Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          Positioned.fill(child: _videoLayer(origin, poster)),
+          if (_controlsVisible)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: _controls(full: true),
+            ),
+        ],
       );
     }
     return Column(
@@ -491,6 +570,23 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
+          if (!_canSeek)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(Icons.lock_outline_rounded,
+                      size: 12,
+                      color: full ? Colors.white54 : Brand.faint),
+                  const SizedBox(width: 4),
+                  Text('房主已锁定观看进度',
+                      style: TextStyle(
+                          fontSize: 10.5,
+                          color: full ? Colors.white54 : Brand.faint)),
+                ],
+              ),
+            ),
           Row(
             children: <Widget>[
               SizedBox(
@@ -507,22 +603,26 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
                   inactiveColor: full
                       ? Colors.white24
                       : Brand.line,
-                  onChanged: (double v) {
-                    _dragging = true;
-                    _dragValue = v;
-                    setState(() {});
-                  },
-                  onChangeEnd: (double v) {
-                    _dragging = false;
-                    final int ms = totalMs > 0
-                        ? (v * totalMs).round()
-                        : _position.inMilliseconds;
-                    try {
-                      _player.seek(Duration(milliseconds: ms));
-                    } catch (_) {}
-                    _submitAnchor(t: ms / 1000.0);
-                    setState(() {});
-                  },
+                  onChanged: _canSeek
+                      ? (double v) {
+                          _dragging = true;
+                          _dragValue = v;
+                          setState(() {});
+                        }
+                      : null,
+                  onChangeEnd: _canSeek
+                      ? (double v) {
+                          _dragging = false;
+                          final int ms = totalMs > 0
+                              ? (v * totalMs).round()
+                              : _position.inMilliseconds;
+                          try {
+                            _player.seek(Duration(milliseconds: ms));
+                          } catch (_) {}
+                          _submitAnchor(t: ms / 1000.0);
+                          setState(() {});
+                        }
+                      : null,
                 ),
               ),
               SizedBox(
@@ -547,7 +647,8 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
                 big: true,
               ),
               _Ctl(Icons.forward_10_rounded, () => _seekBy(10)),
-              _Ctl(Icons.fullscreen_rounded, () => _setFullscreen(!_fullscreen)),
+              _Ctl(Icons.fullscreen_rounded,
+                  () => _setFullscreen(!widget.fullscreen)),
             ],
           ),
         ],
