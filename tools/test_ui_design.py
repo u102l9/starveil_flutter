@@ -15,12 +15,91 @@ try:
 except Exception:
     pass
 
+import collections
+import os
 import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LIB = ROOT / 'lib'
 PASS = FAIL = 0
+
+
+def strip_cs(s):
+    """剔除注释 / 字符串，避免文档里的类名造成误报。"""
+    out, i, n = [], 0, len(s)
+    while i < n:
+        if s.startswith('//', i):
+            j = s.find('\n', i)
+            j = n if j < 0 else j
+            out.append(' ' * (j - i)); i = j
+        elif s.startswith('/*', i):
+            j = s.find('*/', i + 2)
+            j = n if j < 0 else j + 2
+            out.append(' ' * (j - i)); i = j
+        elif s[i] in "'\"":
+            q, j = s[i], i + 1
+            while j < n:
+                if s[j] == '\\':
+                    j += 2; continue
+                if s[j] == q:
+                    j += 1; break
+                j += 1
+            out.append(' ' * (j - i)); i = j
+        else:
+            out.append(s[i]); i += 1
+    return ''.join(out)
+
+
+def undefined_symbols(texts):
+    """静态模拟 dart analyze 的「未定义符号」：项目内定义的类 / 顶层函数，
+    引用了却没 import（或 show 子句漏了），一律报出来。
+
+    tree-sitter 只解析语法，抓不到类型错误；日志3 的 context.push、
+    日志2 的 ScoreBadge / Adaptive / QxGlass 都是这样漏到 CI 的。
+    Dart 的 import 不传递、show 只放行列出的符号，所以这个检查是可靠的。
+    """
+    clean = {p: strip_cs(t) for p, t in texts.items()}
+    defs = collections.defaultdict(set)
+    for p, t in clean.items():
+        for m in re.finditer(
+                r'(?m)^(?:class|mixin|extension|typedef|enum)\s+(\w+)', t):
+            defs[p].add(m.group(1))
+        for m in re.finditer(
+                r'(?m)^(?:[A-Za-z_]\w*(?:<[^>]+>)?)\s+(\w+)\s*\(', t):
+            defs[p].add(m.group(1))
+    allsyms = set().union(*defs.values()) if defs else set()
+    problems = []
+    for p, t in clean.items():
+        avail = set()
+        for line in texts[p].splitlines():
+            m = re.match(r"\s*import\s+'([^']+)'\s*(.*);", line.strip())
+            if not m:
+                continue
+            path, tail = m.group(1), m.group(2)
+            if path.startswith(('package:', 'dart:')):
+                continue
+            target = os.path.normpath(os.path.join(os.path.dirname(p), path))
+            show = None
+            hide = set()
+            sm = re.search(r'show\s+([^;]+)', tail)
+            if sm:
+                show = set(re.findall(r'\w+', sm.group(1)))
+            hm = re.search(r'hide\s+([^;]+)', tail)
+            if hm:
+                hide = set(re.findall(r'\w+', hm.group(1)))
+            for s in defs.get(target, ()):
+                if show is not None and s not in show:
+                    continue
+                if s in hide:
+                    continue
+                avail.add(s)
+        for s in allsyms:
+            if s.startswith('_') or s in defs[p] or s in avail:
+                continue
+            if re.search(r'\b' + re.escape(s) + r'\b', t):
+                problems.append((p, s))
+    return problems
 
 
 def ok(cond, name):
@@ -193,6 +272,52 @@ def main():
               'lib/shared/ui/adaptive.dart', 'lib/theme.dart',
               'lib/shared/widgets.dart', 'tools/test_ui_design.py'):
         ok(f in mf, f'overlay_manifest 登记 {f}')
+
+    # ---- ⑨ 日志2 回归：静态拦住「未定义符号」-----------------------------
+    # CI 两个 job 都挂在 dart analyze 的 3 个 error：
+    #   ScoreBadge isn't defined / Undefined name 'Adaptive' /
+    #   Undefined class 'QxGlass'
+    # 根因是推上去的 theme.dart / widgets.dart 是没覆盖全的旧版本。
+    # 本地 13 个自检 + tree-sitter 全是语法级，抓不到类型错误，
+    # 所以这里在构建前自检里把同类问题直接拦住。
+    dart = {str(f.relative_to(ROOT)): f.read_text(encoding='utf-8')
+            for f in sorted(LIB.rglob('*.dart'))}
+    probs = undefined_symbols(dart)
+    ok(not probs, f'全仓库 {len(dart)} 个 Dart 文件无「引用了但没 import / '
+       f'show 漏」的项目符号（问题 {probs[:5]}）')
+
+    # 负面用例：把修复逐个人为撤销，门禁必须能抓到（证明不是恒真断言）。
+    bad1 = dict(dart)
+    bad1['lib/theme.dart'] = dart['lib/theme.dart'].replace(
+        'show UiTokens, QxGlass, buildQxGlass;',
+        'show UiTokens, buildQxGlass;')
+    ok(any(s == 'QxGlass' for _, s in undefined_symbols(bad1)),
+       '负面：theme.dart show 漏 QxGlass 会被拦住')
+    bad2 = dict(dart)
+    bad2['lib/shared/widgets.dart'] = dart['lib/shared/widgets.dart'].replace(
+        "import 'ui/adaptive.dart';\n", '')
+    ok(any(s == 'Adaptive' for _, s in undefined_symbols(bad2)),
+       '负面：widgets.dart 漏 adaptive.dart import 会被拦住')
+    bad3 = dict(dart)
+    bad3['lib/shared/widgets.dart'] = dart['lib/shared/widgets.dart'].replace(
+        '_MiniScore(score: widget.vod.score)',
+        'ScoreBadge(score: widget.vod.score)')
+    ok(any(s == 'ScoreBadge' for _, s in undefined_symbols(bad3)),
+       '负面：widgets.dart 引用 cinema.dart 的 ScoreBadge 会被拦住')
+
+    # 三个具体修复标记，确认推上去的就是修好的版本
+    ok('show UiTokens, QxGlass, buildQxGlass;' in theme,
+       'theme.dart 显式导入 QxGlass 类型')
+    ok("import 'ui/adaptive.dart';" in w,
+       'widgets.dart 显式导入 Adaptive')
+    ok('_MiniScore' in w and 'ScoreBadge(' not in w,
+       'widgets.dart 用内部评分角标，不再跨库引用 ScoreBadge')
+    # context.qx 是 kit.dart 的扩展，用到的文件必须 import
+    qx_missing = [p for p, t in dart.items()
+                  if ('context.qx' in t or 'c.qx' in t)
+                  and p != 'lib/shared/ui/kit.dart'
+                  and ('ui/kit.dart' not in t and "'kit.dart'" not in t)]
+    ok(not qx_missing, f'context.qx 使用文件都有 kit.dart import（缺 {qx_missing}）')
 
     print(f'\n结果: {PASS} 通过 / {FAIL} 失败')
     return 0 if FAIL == 0 else 1

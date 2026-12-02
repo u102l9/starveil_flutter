@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../models/entities.dart';
 import '../theme.dart';
 import 'ui/kit.dart';
+import 'ui/adaptive.dart';
 
 /// 相对图片地址按内置 origin 补全。
 /// origin 只参与图片拼接，绝不会作为文字显示到界面上。
@@ -232,7 +233,7 @@ class _VodCardState extends State<VodCard> {
                 Positioned(
                   top: 7,
                   right: 7,
-                  child: ScoreBadge(score: widget.vod.score, small: true),
+                  child: _MiniScore(score: widget.vod.score),
                 ),
                 Positioned(
                   left: 9,
@@ -273,6 +274,36 @@ class _VodCardState extends State<VodCard> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 海报右上角评分角标（轻量版，避免 widgets ↔ cinema 循环 import）。
+class _MiniScore extends StatelessWidget {
+  _MiniScore({required this.score});
+  final String score;
+
+  @override
+  Widget build(BuildContext context) {
+    final QxGlass g = context.qx;
+    final String s = score.trim();
+    if (s.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: g.tintStrong.withOpacity(0.88),
+        borderRadius: BorderRadius.circular(UiTokens.rXs),
+        border: Border.all(color: g.border),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+        Icon(Icons.star_rounded, size: 10, color: Brand.accent),
+        const SizedBox(width: 3),
+        Text(s,
+            style: TextStyle(
+                fontSize: UiTokens.t11,
+                fontWeight: FontWeight.w700,
+                color: Brand.accent)),
+      ]),
     );
   }
 }

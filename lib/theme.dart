@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/config/app_prefs.dart';
-import 'shared/ui/kit.dart' show UiTokens, buildQxGlass;
+import 'shared/ui/kit.dart' show UiTokens, QxGlass, buildQxGlass;
 
 /// 外观偏好。
 enum ThemeModePref { system, light, dark }
