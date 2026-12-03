@@ -199,8 +199,8 @@ class _TaskPageState extends State<TaskPage> {
   Widget _balanceCard() => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Brand.surface,
-          borderRadius: BorderRadius.circular(12),
+          color: Brand.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(UiTokens.rMd),
           border: Border.all(color: Brand.line),
         ),
         child: Column(
@@ -260,8 +260,8 @@ class _TaskPageState extends State<TaskPage> {
       margin: const EdgeInsets.only(bottom: 9),
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       decoration: BoxDecoration(
-        color: Brand.surface,
-        borderRadius: BorderRadius.circular(11),
+        color: Brand.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(UiTokens.rMd),
         border: Border.all(color: Brand.line),
       ),
       child: Column(
@@ -339,8 +339,8 @@ class _ErrorCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: Brand.surface,
-          borderRadius: BorderRadius.circular(11),
+          color: Brand.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(UiTokens.rMd),
           border: Border.all(color: Brand.line),
         ),
         child: Column(

@@ -5,10 +5,10 @@ import '../../models/entities.dart';
 import '../widgets.dart' show resolveImage, PosterPlaceholder;
 import 'kit.dart';
 
-/// 分区标题统一由 shared/widgets.dart 的 SectionHeader 提供，设计系统层
-/// 不再重复定义同名类，也不再给每个分区套装饰竖条。
+/// 分区标题统一由 shared/widgets.dart 的 SectionHeader 提供（Kazumi 式
+/// 强调色小标题 + 计数 + 文字「查看全部」），设计系统层不再重复定义。
 
-/// 评分角标：叠在海报右上，深底 + 金色数字，无描边、无玻璃。
+/// 评分角标：M3 小色块，叠在海报右上。不再是半透明玻璃 + 描边。
 class ScoreBadge extends StatelessWidget {
   const ScoreBadge({super.key, required this.score, this.small = false});
   final String score;
@@ -24,7 +24,7 @@ class ScoreBadge extends StatelessWidget {
         vertical: small ? 3 : 4,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xC0000000),
+        color: Brand.primaryContainer,
         borderRadius: BorderRadius.circular(UiTokens.rXs),
       ),
       child: Row(
@@ -38,7 +38,7 @@ class ScoreBadge extends StatelessWidget {
             style: TextStyle(
               fontSize: small ? UiTokens.t11 : UiTokens.t12,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: Brand.onPrimaryContainer,
             ),
           ),
         ],
@@ -47,8 +47,10 @@ class ScoreBadge extends StatelessWidget {
   }
 }
 
-/// 影院海报卡：真实海报是主体，底部一层黑色渐隐保证文字可读。
-/// 桌面 hover 只做极轻的位移，不做彩色描边或发光。
+/// 影视卡片（借鉴 Kazumi BangumiCardV）：海报在上、文字在下方实色区。
+///
+/// 不再把标题压在海报上、不再叠黑色渐隐。海报保持 0.65 竖版比例，
+/// 标题最多两行；桌面 hover 只有极轻的位移，不做彩色描边。
 class CinemaPosterCard extends StatefulWidget {
   const CinemaPosterCard({
     super.key,
@@ -78,72 +80,66 @@ class _CinemaPosterCardState extends State<CinemaPosterCard> {
     final String url = resolveImage(widget.vod.pic, widget.origin);
     final String bottom = widget.note ??
         (widget.vod.remarks.isNotEmpty ? widget.vod.remarks : widget.vod.year);
-    final Widget face = ClipRRect(
+    final Widget face = Material(
+      color: Brand.surfaceContainerLow,
       borderRadius: BorderRadius.circular(UiTokens.rMd),
-      child: Stack(
-        fit: StackFit.expand,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (url.isEmpty)
-            PosterPlaceholder(radius: UiTokens.rMd)
-          else
-            CachedNetworkImage(
-              imageUrl: url,
-              fit: BoxFit.cover,
-              placeholder: (_, __) => const Center(child: SoftSkeleton()),
-              errorWidget: (_, __, ___) =>
-                  PosterPlaceholder(radius: UiTokens.rMd),
-            ),
-          // 底部压暗：纯功能性遮罩，不是装饰渐变
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: <Color>[
-                    Color(0x00000000),
-                    Color(0x26000000),
-                    Color(0xD9000000),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: <double>[0.48, 0.76, 1.0],
-                ),
-              ),
+          AspectRatio(
+            aspectRatio: 0.65,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                if (url.isEmpty)
+                  PosterPlaceholder(radius: 0)
+                else
+                  CachedNetworkImage(
+                    imageUrl: url,
+                    fit: BoxFit.cover,
+                    placeholder: (_, __) => const Center(child: SoftSkeleton()),
+                    errorWidget: (_, __, ___) =>
+                        PosterPlaceholder(radius: 0),
+                  ),
+                if (widget.showScore)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: ScoreBadge(score: widget.vod.score, small: true),
+                  ),
+              ],
             ),
           ),
-          if (widget.showScore)
-            Positioned(
-              top: 7,
-              right: 7,
-              child: ScoreBadge(score: widget.vod.score, small: true),
-            ),
-          Positioned(
-            bottom: 9,
-            left: 10,
-            right: 10,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                UiTokens.s2, UiTokens.s2, UiTokens.s2, UiTokens.s3),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Text(
                   widget.vod.name.isEmpty ? '未命名影片' : widget.vod.name,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: UiTokens.t13,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    height: 1.3,
+                    color: Brand.text,
                   ),
                 ),
                 if (bottom.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.only(top: 3),
                     child: Text(
                       bottom,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: UiTokens.t11,
-                        color: Color(0xBFFFFFFF),
+                        color: Brand.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -170,10 +166,10 @@ class _CinemaPosterCardState extends State<CinemaPosterCard> {
   }
 }
 
-/// 首页主视觉：整幅剧照 + 底部黑色渐隐 + 左侧信息层级。
+/// 今日推荐（借用 Kazumi 的「信息优先」思路）：左海报 + 右信息的 tonal 横卡。
 ///
-/// 参考主流流媒体的 Hero 组织方式：不是「一圈胶囊 + 圆形渐变播放键」，
-/// 而是眉标 / 片名 / 一行元信息 / 一个明确的文字按钮，全部左对齐。
+/// 不再用整幅剧照 + 黑色渐隐 + 圆形播放键那套模板。片名、元信息、
+/// 按钮全部放在实色信息区，阅读和点击都更稳。
 class HeroBanner extends StatelessWidget {
   const HeroBanner({
     super.key,
@@ -189,6 +185,7 @@ class HeroBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final double h = height.clamp(150.0, 220.0);
     final String url = resolveImage(vod.pic, origin);
     final List<String> meta = <String>[
       if (vod.year.isNotEmpty) vod.year,
@@ -196,144 +193,108 @@ class HeroBanner extends StatelessWidget {
       if (vod.area.isNotEmpty) vod.area,
       if (vod.score.trim().isNotEmpty) '${vod.score.trim()} 分',
     ];
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: height,
-        margin: const EdgeInsets.symmetric(horizontal: UiTokens.s4),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(UiTokens.rMd),
-          color: Brand.surfaceHigh,
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(UiTokens.rMd),
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              if (url.isNotEmpty)
-                CachedNetworkImage(
-                  imageUrl: url,
-                  fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) =>
-                      Container(color: Brand.surfaceHigh),
-                )
-              else
-                Container(color: Brand.surfaceHigh),
-              // 左侧 + 底部双层黑色渐隐：只为保证白字在任意海报上都读得清。
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: <Color>[
-                      Color(0x99000000),
-                      Color(0x00000000),
-                    ],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    stops: <double>[0.0, 0.72],
-                  ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: UiTokens.s4),
+      child: Material(
+        color: Brand.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(UiTokens.rLg),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: h,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                AspectRatio(
+                  aspectRatio: 0.65,
+                  child: url.isEmpty
+                      ? PosterPlaceholder(radius: 0)
+                      : CachedNetworkImage(
+                          imageUrl: url,
+                          fit: BoxFit.cover,
+                          errorWidget: (_, __, ___) =>
+                              PosterPlaceholder(radius: 0),
+                        ),
                 ),
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: <Color>[
-                      Color(0x00000000),
-                      Color(0x66000000),
-                      Color(0xF2000000),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: <double>[0.30, 0.66, 1.0],
-                  ),
-                ),
-              ),
-              Positioned(
-                left: UiTokens.s6,
-                right: UiTokens.s6,
-                bottom: UiTokens.s6,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    // 眉标：一根短线 + 分类，克制但给主视觉一个起点
-                    if (meta.isNotEmpty)
-                      Row(
-                        children: <Widget>[
-                          Container(
-                            width: 14,
-                            height: 2,
-                            color: Brand.accent,
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(UiTokens.s4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text('今日推荐',
+                            style: TextStyle(
+                                fontSize: UiTokens.t12,
+                                fontWeight: FontWeight.w700,
+                                color: Brand.accent)),
+                        const SizedBox(height: UiTokens.s2),
+                        Text(
+                          vod.name.isEmpty ? '未命名影片' : vod.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: UiTokens.t20,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                            color: Brand.text,
                           ),
-                          const SizedBox(width: UiTokens.s2),
-                          Expanded(
+                        ),
+                        if (meta.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 5),
                             child: Text(
                               meta.join('  ·  '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: UiTokens.t12,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xD9FFFFFF),
-                              ),
+                              style: TextStyle(
+                                  fontSize: UiTokens.t12,
+                                  color: Brand.onSurfaceVariant),
                             ),
                           ),
-                        ],
-                      ),
-                    if (meta.isNotEmpty) const SizedBox(height: UiTokens.s2),
-                    Text(
-                      vod.name.isEmpty ? '未命名影片' : vod.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: UiTokens.t32,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        height: 1.18,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                    if (vod.remarks.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          vod.remarks,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: UiTokens.t13,
-                            color: Color(0xBFFFFFFF),
+                        if (vod.remarks.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 5),
+                            child: Text(
+                              vod.remarks,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: UiTokens.t12,
+                                  color: Brand.sub),
+                            ),
+                          ),
+                        const SizedBox(height: UiTokens.s3),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: UiTokens.s4, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: Brand.accent,
+                            borderRadius:
+                                BorderRadius.circular(UiTokens.rMd),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text('查看详情',
+                                  style: TextStyle(
+                                      fontSize: UiTokens.t12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Brand.onAccent)),
+                              const SizedBox(width: 5),
+                              Icon(Icons.arrow_forward_rounded,
+                                  size: 14, color: Brand.onAccent),
+                            ],
                           ),
                         ),
-                      ),
-                    const SizedBox(height: UiTokens.s4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: UiTokens.s4, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Brand.accent,
-                        borderRadius: BorderRadius.circular(UiTokens.rSm),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          const Icon(Icons.arrow_forward_rounded,
-                              size: 16, color: Colors.white),
-                          const SizedBox(width: 6),
-                          Text(
-                            '查看详情',
-                            style: TextStyle(
-                              fontSize: UiTokens.t13,
-                              fontWeight: FontWeight.w600,
-                              color: Brand.onAccent,
-                            ),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -341,7 +302,8 @@ class HeroBanner extends StatelessWidget {
   }
 }
 
-/// 统一空态：一个朴素图标 + 两行文字 + 次级按钮，没有发光圆环。
+/// 统一空态（借鉴 Kazumi GeneralEmptyState）：tonal 图标块 + 两行文字
+/// + FilledButton.tonal 动作，没有发光圆环。
 class EmptyStateView extends StatelessWidget {
   const EmptyStateView({
     super.key,
@@ -360,45 +322,57 @@ class EmptyStateView extends StatelessWidget {
   final bool compact;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(compact ? UiTokens.s6 : UiTokens.s8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(icon,
-                size: compact ? 32 : 40,
-                color: Brand.faint),
-            SizedBox(height: compact ? UiTokens.s3 : UiTokens.s4),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: UiTokens.t15,
-                fontWeight: FontWeight.w600,
-                color: Brand.text,
-              ),
-            ),
-            if (hint != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  hint!,
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          primary: false,
+          padding: EdgeInsets.all(compact ? UiTokens.s5 : UiTokens.s8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  width: compact ? 56 : 76,
+                  height: compact ? 56 : 76,
+                  decoration: BoxDecoration(
+                    color: Brand.secondaryContainer,
+                    borderRadius:
+                        BorderRadius.circular(compact ? 18 : 24),
+                  ),
+                  child: Icon(icon,
+                      size: compact ? 28 : 36,
+                      color: Brand.onSecondaryContainer),
+                ),
+                SizedBox(height: compact ? UiTokens.s4 : UiTokens.s6),
+                Text(
+                  title,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: UiTokens.t12, color: Brand.sub),
+                    fontSize: compact ? UiTokens.t14 : UiTokens.t17,
+                    fontWeight: FontWeight.w700,
+                    color: Brand.text,
+                  ),
                 ),
-              ),
-            if (actionLabel != null && onAction != null)
-              Padding(
-                padding: const EdgeInsets.only(top: UiTokens.s5),
-                child: GradientButton(
-                    label: actionLabel!, onTap: onAction, subtle: true),
-              ),
-          ],
+                if (hint != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7),
+                    child: Text(
+                      hint!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: UiTokens.t12,
+                          color: Brand.onSurfaceVariant),
+                    ),
+                  ),
+                if (actionLabel != null && onAction != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: UiTokens.s5),
+                    child: GradientButton(
+                        label: actionLabel!, onTap: onAction, subtle: true),
+                  ),
+              ],
+            ),
+          ),
         ),
-      ),
-    );
-  }
+      );
 }

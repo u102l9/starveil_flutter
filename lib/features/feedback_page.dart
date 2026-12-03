@@ -140,7 +140,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
   Widget _composer() => Container(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
         decoration: BoxDecoration(
-            color: Brand.surface,
+            color: Brand.surfaceContainerLow,
             border: Border(top: BorderSide(color: Brand.line))),
         child: SafeArea(
           top: false,

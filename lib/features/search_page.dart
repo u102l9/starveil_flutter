@@ -70,14 +70,14 @@ class _SearchPageState extends State<SearchPage> {
             padding: EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Container(
               decoration: BoxDecoration(
-                color: Brand.surfaceHigh,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Brand.line),
+                color: Brand.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(UiTokens.rLg),
               ),
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: <Widget>[
-                  Icon(Icons.search_rounded, size: 19, color: Brand.faint),
+                  Icon(Icons.search_rounded,
+                      size: 21, color: Brand.onSurfaceVariant),
                   SizedBox(width: 10),
                   Expanded(
                     child: TextField(
@@ -100,12 +100,14 @@ class _SearchPageState extends State<SearchPage> {
                       padding: EdgeInsets.symmetric(
                           horizontal: 14, vertical: 9),
                       decoration: BoxDecoration(
-                        color: Brand.accent,
-                        borderRadius: BorderRadius.circular(8),
+                        color: Brand.secondaryContainer,
+                        borderRadius: BorderRadius.circular(UiTokens.rMd),
                       ),
                       child: Text('搜索',
                           style: TextStyle(
-                              fontSize: 12.5, color: Brand.onAccent)),
+                              fontSize: UiTokens.t12,
+                              fontWeight: FontWeight.w600,
+                              color: Brand.onSecondaryContainer)),
                     ),
                   ),
                 ],

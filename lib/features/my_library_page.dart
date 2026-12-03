@@ -156,9 +156,9 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
         builder: (BuildContext c) => AlertDialog(
           backgroundColor: Brand.surface,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12)),
+              borderRadius: BorderRadius.circular(UiTokens.rMd)),
           title: Text(title,
-              style: TextStyle(fontSize: 16, color: Brand.text)),
+              style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
           content: Text(body,
               style: TextStyle(
                   fontSize: 13, color: Brand.sub, height: 1.6)),
@@ -233,8 +233,8 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
     final String sub = _sub(r).trim();
     return Container(
       decoration: BoxDecoration(
-        color: Brand.surface,
-        borderRadius: BorderRadius.circular(11),
+        color: Brand.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(UiTokens.rMd),
         border: Border.all(color: Brand.line),
       ),
       padding: const EdgeInsets.all(10),
@@ -281,7 +281,7 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: Brand.surfaceHigh,
+                color: Brand.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: Brand.line),
               ),

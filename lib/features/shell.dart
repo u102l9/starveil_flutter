@@ -173,11 +173,41 @@ class _SideRail extends StatelessWidget {
                 child: Text(AppConfig.slogan,
                     style: TextStyle(fontSize: 11, color: Brand.faint)),
               ),
-              SizedBox(height: 28),
+              SizedBox(height: 24),
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: GestureDetector(
+                  onTap: () => context.push('/search'),
+                  child: Container(
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Brand.secondaryContainer,
+                      borderRadius: BorderRadius.circular(UiTokens.rMd),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Icon(Icons.search_rounded,
+                            size: 19, color: Brand.onSecondaryContainer),
+                        const SizedBox(width: 8),
+                        Text('搜索影片',
+                            style: TextStyle(
+                                fontSize: UiTokens.t13,
+                                fontWeight: FontWeight.w600,
+                                color: Brand.onSecondaryContainer)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Text('浏览',
-                    style: TextStyle(fontSize: 11, color: Brand.faint)),
+                    style: TextStyle(
+                        fontSize: UiTokens.t11,
+                        fontWeight: FontWeight.w700,
+                        color: Brand.accent)),
               ),
               SizedBox(height: 8),
               for (var i = 0; i < items.length; i++)
@@ -238,29 +268,25 @@ class _RailItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(
             horizontal: UiTokens.s3, vertical: 11),
         decoration: BoxDecoration(
-          color: active ? Brand.accentSoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(UiTokens.rSm),
+          color: active ? Brand.secondaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(UiTokens.rPill),
         ),
         child: Row(
           children: <Widget>[
-            AnimatedContainer(
-              duration: UiTokens.fast,
-              width: active ? 3 : 0,
-              height: 18,
-              decoration: BoxDecoration(
-                color: Brand.accent,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            SizedBox(width: active ? 10 : 0),
+            const SizedBox(width: UiTokens.s3),
             Icon(active ? item.activeIcon : item.icon,
-                size: 19, color: active ? Brand.accent : Brand.sub),
+                size: 20,
+                color: active
+                    ? Brand.onSecondaryContainer
+                    : Brand.onSurfaceVariant),
             const SizedBox(width: UiTokens.s3),
             Text(item.label,
                 style: TextStyle(
                     fontSize: UiTokens.t13,
                     fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                    color: active ? Brand.accent : Brand.sub)),
+                    color: active
+                        ? Brand.onSecondaryContainer
+                        : Brand.onSurfaceVariant)),
           ],
         ),
       ),
@@ -278,7 +304,7 @@ class _BrandDrawer extends StatelessWidget {
             children: <Widget>[
               Container(
                 padding: EdgeInsets.fromLTRB(22, 30, 22, 26),
-                color: Brand.surface,
+                color: Brand.surfaceContainerLow,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[

@@ -647,9 +647,9 @@ class _MovieBodyState extends State<_MovieBody>
       builder: (BuildContext c) => AlertDialog(
         backgroundColor: Brand.surface,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12)),
+            borderRadius: BorderRadius.circular(UiTokens.rMd)),
         title: Text('一起看连接失败',
-            style: TextStyle(fontSize: 16, color: Brand.text)),
+            style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -805,7 +805,7 @@ class _MovieBodyState extends State<_MovieBody>
                       const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   decoration: BoxDecoration(
                       color: Brand.accentSoft,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(UiTokens.rMd),
                       border: Border.all(color: Brand.accent)),
                   child: Text('一起看 ${_watch!.code} · ${_watch!.members.length}',
                       style: TextStyle(
@@ -947,7 +947,7 @@ class _MovieBodyState extends State<_MovieBody>
             children: <Widget>[
               Text(label,
                   style: TextStyle(
-                      fontSize: 15,
+                      fontSize: UiTokens.t15,
                       color: _tab == index ? Brand.accent : Brand.sub)),
               const SizedBox(height: 5),
               AnimatedContainer(
@@ -1000,8 +1000,8 @@ class _MovieBodyState extends State<_MovieBody>
         margin: const EdgeInsets.fromLTRB(14, 14, 14, 4),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Brand.surface,
-          borderRadius: BorderRadius.circular(12),
+          color: Brand.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(UiTokens.rMd),
           border: Border.all(color: Brand.line),
         ),
         child: Row(
@@ -1020,7 +1020,7 @@ class _MovieBodyState extends State<_MovieBody>
                   Text(_vod.name.isEmpty ? '未命名影片' : _vod.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 15, color: Brand.text)),
+                      style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
                   const SizedBox(height: 7),
                   Text(
                     <String>[
@@ -1066,7 +1066,7 @@ class _MovieBodyState extends State<_MovieBody>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(_vod.name,
-                  style: TextStyle(fontSize: 16, color: Brand.text)),
+                  style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
               const SizedBox(height: 14),
               Text(intro.isEmpty ? '暂无剧情简介' : intro,
                   style: TextStyle(
@@ -1093,7 +1093,7 @@ class _MovieBodyState extends State<_MovieBody>
             ),
             const SizedBox(width: 8),
             Text(title,
-                style: TextStyle(fontSize: 15, color: Brand.text)),
+                style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
             const Spacer(),
             if (onExpand != null)
               GestureDetector(
@@ -1263,7 +1263,7 @@ class _MovieBodyState extends State<_MovieBody>
     return Container(
         height: 58,
         decoration: BoxDecoration(
-            color: Brand.surface,
+            color: Brand.surfaceContainerLow,
             border: Border(top: BorderSide(color: Brand.line))),
         child: Row(
           children: <Widget>[
@@ -1479,7 +1479,7 @@ class _MovieBodyState extends State<_MovieBody>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text('播放源',
-                  style: TextStyle(fontSize: 15, color: Brand.text)),
+                  style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
               const SizedBox(height: 14),
               Wrap(
                 spacing: 9,
@@ -1521,7 +1521,7 @@ class _MovieBodyState extends State<_MovieBody>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text('选集',
-                  style: TextStyle(fontSize: 15, color: Brand.text)),
+                  style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
               const SizedBox(height: 14),
               Flexible(
                 child: SingleChildScrollView(
@@ -1825,7 +1825,7 @@ class _FullTop extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 15, color: Colors.white)),
+                        fontSize: UiTokens.t15, color: Colors.white)),
               ),
               _TopBtn(label: wide ? '适应' : '1:1', onTap: onFit),
               _TopBtn(label: '90', onTap: onForward90),
@@ -2091,7 +2091,7 @@ class _SourceCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
-                    color: Brand.surfaceHigh,
+                    color: Brand.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(4)),
                 child: Text('$count',
                     style: TextStyle(fontSize: 10, color: Brand.faint)),

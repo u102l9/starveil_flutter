@@ -360,7 +360,7 @@ class _PlayerPageState extends State<PlayerPage>
 
   /// 桌面右侧：明确告诉用户这是「直接播放」，并给出详情页入口。
   Widget _desktopSide() => Container(
-        color: Brand.surface,
+        color: Brand.surfaceContainerLow,
         padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -371,7 +371,7 @@ class _PlayerPageState extends State<PlayerPage>
             Text(widget.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 16, color: Brand.text)),
+                style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
             if (widget.sourceName.isNotEmpty) ...<Widget>[
               const SizedBox(height: 8),
               Text('播放源：${widget.sourceName}',
@@ -556,7 +556,7 @@ class _PlayerBody extends StatelessWidget {
               child: Container(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 14),
               decoration: BoxDecoration(
-                color: Brand.surface,
+                color: Brand.surfaceContainerLow,
                 border: Border(top: BorderSide(color: Brand.line)),
               ),
               child: Column(
@@ -587,9 +587,9 @@ class _PlayerBody extends StatelessWidget {
                       SizedBox(width: 6),
                       PopupMenuButton<double>(
                         initialValue: rate,
-                        color: Brand.surfaceHigh,
+                        color: Brand.surfaceContainerHigh,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                            borderRadius: BorderRadius.circular(UiTokens.rMd)),
                         onSelected: onRate,
                         itemBuilder: (_) => <PopupMenuEntry<double>>[
                           PopupMenuItem<double>(
@@ -607,7 +607,7 @@ class _PlayerBody extends StatelessWidget {
                           padding: EdgeInsets.symmetric(
                               horizontal: 10, vertical: 9),
                           decoration: BoxDecoration(
-                            color: Brand.surfaceHigh,
+                            color: Brand.surfaceContainerHigh,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(color: Brand.line),
                           ),
@@ -648,7 +648,7 @@ class _Ctrl extends StatelessWidget {
           width: 38,
           height: 38,
           decoration: BoxDecoration(
-            color: Brand.surfaceHigh,
+            color: Brand.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: Brand.line),
           ),

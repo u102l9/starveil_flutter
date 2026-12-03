@@ -244,7 +244,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: Brand.surfaceHigh,
+        color: Brand.surfaceContainerHigh,
         border: Border(bottom: BorderSide(color: Brand.line)),
       ),
       child: Row(
@@ -284,7 +284,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Brand.surfaceHigh,
+        color: Brand.surfaceContainerHigh,
         border: Border(bottom: BorderSide(color: Brand.line)),
       ),
       child: SingleChildScrollView(
@@ -348,7 +348,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
                         horizontal: 11, vertical: 8),
                     decoration: BoxDecoration(
                       color: l.mine ? Brand.accentSoft : Brand.surface,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(UiTokens.rMd),
                       border: Border.all(
                           color: l.mine ? Brand.accent : Brand.line),
                     ),
@@ -370,7 +370,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
       decoration: BoxDecoration(
-        color: Brand.surface,
+        color: Brand.surfaceContainerLow,
         border: Border(top: BorderSide(color: Brand.line)),
       ),
       child: SafeArea(
@@ -410,8 +410,8 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                    color: Brand.surfaceHigh,
-                    borderRadius: BorderRadius.circular(10),
+                    color: Brand.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(UiTokens.rMd),
                     border: Border.all(color: Brand.line)),
                 child: Icon(Icons.more_horiz_rounded,
                     size: 19, color: Brand.sub),
@@ -552,9 +552,9 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
       builder: (BuildContext c) => AlertDialog(
         backgroundColor: Brand.surface,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12)),
+            borderRadius: BorderRadius.circular(UiTokens.rMd)),
         title: Text('关闭房间？',
-            style: TextStyle(fontSize: 16, color: Brand.text)),
+            style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
         content: Text('所有成员会退出，同步锚点、成员和消息会立即删除，'
             '服务器上不保留任何记录。',
             style: TextStyle(fontSize: 13, color: Brand.sub, height: 1.6)),
@@ -587,7 +587,7 @@ class _Chip extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
           decoration: BoxDecoration(
-            color: Brand.surface,
+            color: Brand.surfaceContainerLow,
             borderRadius: BorderRadius.circular(7),
             border: Border.all(color: Brand.line),
           ),

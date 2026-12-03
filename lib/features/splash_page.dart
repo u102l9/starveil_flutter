@@ -42,7 +42,7 @@ class _SplashPageState extends State<SplashPage> {
       body: AmbientBackdrop(child: FadeSlideIn(
         offset: 16,
         child: Container(
-        decoration: BoxDecoration(gradient: Brand.hero),
+        decoration: BoxDecoration(color: Brand.surfaceContainerLow),
         child: Center(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 32),

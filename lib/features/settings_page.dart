@@ -39,7 +39,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (BuildContext c) => AlertDialog(
         backgroundColor: Brand.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(UiTokens.rMd)),
         title: Text('发现新版本',
             style: TextStyle(color: Brand.text, fontSize: 17)),
         content: Column(
@@ -47,7 +47,7 @@ class _SettingsPageState extends State<SettingsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text('v${info.name.isEmpty ? info.code : info.name}',
-                style: TextStyle(fontSize: 15, color: Brand.accent)),
+                style: TextStyle(fontSize: UiTokens.t15, color: Brand.accent)),
             if (info.changelog.trim().isNotEmpty) ...<Widget>[
               SizedBox(height: 12),
               Text(info.changelog.trim(),
@@ -145,7 +145,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         height: 34,
                         decoration: BoxDecoration(
                           color: Colors.black38,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(UiTokens.rMd),
                           border: Border.all(color: Colors.white24),
                         ),
                         child: const Icon(Icons.arrow_back_ios_new_rounded,
@@ -394,8 +394,8 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         decoration: BoxDecoration(
-          color: Brand.surface,
-          borderRadius: BorderRadius.circular(12),
+          color: Brand.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(UiTokens.rMd),
           border: Border.all(color: Brand.line),
         ),
         padding: EdgeInsets.fromLTRB(16, 6, 16, 8),

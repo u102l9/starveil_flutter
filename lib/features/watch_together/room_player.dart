@@ -543,7 +543,7 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
                               horizontal: 15, vertical: 8),
                           decoration: BoxDecoration(
                             color: Colors.white12,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(UiTokens.rMd),
                           ),
                           child: const Text('重新加载',
                               style: TextStyle(

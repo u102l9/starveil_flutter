@@ -150,12 +150,12 @@ class _BigEntry extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
         decoration: BoxDecoration(
-          color: Brand.surface,
-          borderRadius: BorderRadius.circular(12),
+          color: Brand.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(UiTokens.rMd),
           border: Border.all(color: accent ? Brand.accent : Brand.line),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(UiTokens.rMd),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
@@ -206,8 +206,8 @@ class _TextEntry extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
-            color: Brand.surface,
-            borderRadius: BorderRadius.circular(10),
+            color: Brand.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(UiTokens.rMd),
             border: Border.all(color: Brand.line),
           ),
           child: Row(children: <Widget>[
@@ -231,8 +231,8 @@ class _ProfileCard extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Brand.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: Brand.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(UiTokens.rMd),
         border: Border.all(color: Brand.line),
       ),
       child: PosterBackdrop(
@@ -248,7 +248,7 @@ class _ProfileCard extends StatelessWidget {
                 height: 54,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Brand.surfaceHigh,
+                  color: Brand.surfaceContainerHigh,
                   border: Border.all(color: Brand.line),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -271,7 +271,7 @@ class _ProfileCard extends StatelessWidget {
                           ? (user.nick.isNotEmpty ? user.nick : user.name)
                           : '欢迎来到 ${AppConfig.appName}',
                       style: TextStyle(
-                          fontSize: 16,
+                          fontSize: UiTokens.t15,
                           fontWeight: FontWeight.w500,
                           color: Brand.onImage),
                     ),
@@ -320,8 +320,8 @@ class _GroupCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Container(
           decoration: BoxDecoration(
-            color: Brand.surface,
-            borderRadius: BorderRadius.circular(12),
+            color: Brand.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(UiTokens.rMd),
             border: Border.all(color: Brand.line),
           ),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),

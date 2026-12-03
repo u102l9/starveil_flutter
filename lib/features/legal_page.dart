@@ -35,7 +35,7 @@ class LegalPage extends StatelessWidget {
               children: <Widget>[
                 Text(title,
                     style: TextStyle(
-                        fontSize: 18,
+                        fontSize: UiTokens.t17,
                         fontWeight: FontWeight.w500,
                         color: Brand.text)),
                 SizedBox(height: 6),

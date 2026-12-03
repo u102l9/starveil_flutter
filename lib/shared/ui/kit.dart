@@ -3,9 +3,9 @@ import '../../theme.dart';
 
 /// 设计令牌：间距 / 圆角 / 字阶 / 动效集中一处。
 ///
-/// 视觉原则（v7.8）：实色优先、细线分层、不发光、不叠装饰渐变。
-/// 层级靠「背景色差 + 1px 细线 + 字阶字重对比」建立，而不是靠半透明玻璃、
-/// 光晕或投影。颜色统一从 Brand 取，深浅与强调色切换时全站同步。
+/// 视觉原则（v7.9，借鉴 Kazumi）：全部颜色取自 Material 3 的 tonal 层
+/// （surfaceContainerLow / secondaryContainer / primaryContainer …），
+/// 层级靠「色调深浅 + 圆角 + 字阶字重」建立，不用渐变、玻璃、光晕或投影。
 class UiTokens {
   const UiTokens._();
 
@@ -20,25 +20,25 @@ class UiTokens {
   static const double s10 = 40;
   static const double s12 = 48;
 
-  // 圆角：克制的小圆角，不用大胶囊，避免模板化的「生成感」
-  static const double rXs = 6;
-  static const double rSm = 8;
-  static const double rMd = 10;
-  static const double rLg = 14;
-  static const double rXl = 18;
+  // M3 圆角阶梯：卡片 16、分组行内 4、胶囊仅用于筛选标签
+  static const double rXs = 8;
+  static const double rSm = 10;
+  static const double rMd = 12;
+  static const double rLg = 16;
+  static const double rXl = 20;
   static const double rPill = 999;
 
-  // 动效：只保留必要的状态反馈，不堆入场动画
+  // 动效：只保留必要的状态反馈
   static const Duration fast = Duration(milliseconds: 150);
   static const Duration normal = Duration(milliseconds: 240);
   static const Duration slow = Duration(milliseconds: 380);
   static const Curve ease = Curves.easeOutCubic;
 
-  // 大屏内容最大宽度：官方自适应建议明确点名「不要把文本 / 输入框全宽拉伸」
+  // 大屏内容最大宽度（Kazumi 的 1280 / 1120 居中思路）
   static const double contentMax = 1240;
   static const double readingMax = 720;
 
-  // 字阶：靠字号与字重拉开层级，不靠颜色堆叠
+  // 字阶
   static const double t11 = 11;
   static const double t12 = 12;
   static const double t13 = 13;
@@ -49,14 +49,14 @@ class UiTokens {
   static const double t26 = 26;
   static const double t32 = 32;
 
-  // 固定面积的顶栏 / 底栏允许一层很轻的中性模糊（功能性，不是装饰）
-  static const double glassBlur = 12;
-  static const double glassBlurHeavy = 16;
+  // 固定面积顶栏 / 底栏允许一层很轻的中性模糊（功能性）
+  static const double glassBlur = 8;
+  static const double glassBlurHeavy = 12;
 }
 
-/// 主题扩展：把 ThemeData 没覆盖的「卡片实色 / 细线 / 固定栏模糊」集中定义。
+/// 主题扩展：把 M3 tonal 层集中暴露给所有页面。
 ///
-/// 字段名沿用旧版，页面调用点零改动；值全部换成中性实色。
+/// 字段名沿用旧版，页面调用点零改动；值全部取自 Brand 的 tonal 色。
 /// copyWith / lerp 都实现，切深浅模式与强调色时平滑过渡。
 @immutable
 class QxGlass extends ThemeExtension<QxGlass> {
@@ -131,16 +131,15 @@ class QxGlass extends ThemeExtension<QxGlass> {
   }
 }
 
-/// 由当前 Brand 色板派生中性面板色。
-/// 刻意不给强调色光晕、不给彩色投影：层级只靠实色与细线。
+/// 由当前色板派生 tonal 层。刻意不给强调色光晕、不给彩色投影。
 QxGlass buildQxGlass() {
   return QxGlass(
     isDark: Brand.isDark,
     blurSigma: UiTokens.glassBlur,
-    tint: Brand.card,
-    tintStrong: Brand.surfaceHigh,
-    border: Brand.line,
-    hairline: Brand.line.withOpacity(0.55),
+    tint: Brand.surfaceContainerLow,
+    tintStrong: Brand.surfaceContainer,
+    border: Brand.outlineVariant,
+    hairline: Brand.outlineVariant.withOpacity(0.55),
     glow: Colors.transparent,
     glowGradient: const LinearGradient(
       colors: <Color>[Colors.transparent, Colors.transparent],
@@ -157,8 +156,8 @@ extension QxThemeAccess on BuildContext {
 
 /// 页面底：纯色。不放光斑、不放氛围渐变——内容自己建立层次。
 ///
-/// 用 SizedBox.expand 给 child 一个 tight 约束，Column / ListView 拿到
-/// loosened 约束会 unbounded，这一点和旧版一致。
+/// SizedBox.expand 给 child tight 约束，Column / ListView 拿到 loosened
+/// 约束会 unbounded。
 class AmbientBackdrop extends StatelessWidget {
   const AmbientBackdrop({super.key, required this.child, this.intensity = 1.0});
   final Widget child;
@@ -173,12 +172,13 @@ class AmbientBackdrop extends StatelessWidget {
       );
 }
 
-/// 面：实心卡片 + 一道 1px 细线。无模糊、无渐变、无投影。
+/// Tonal 面（对应 Kazumi 的 TonalCard）：Material 实色 + 16 圆角，
+/// 无描边、无渐变、无投影。全站卡片 / 面板统一用它。
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
     required this.child,
-    this.radius = UiTokens.rMd,
+    this.radius = UiTokens.rLg,
     this.padding,
     this.blur = true,
     this.strong = false,
@@ -199,22 +199,15 @@ class GlassPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
-    Widget inner = DecoratedBox(
-      decoration: BoxDecoration(
-        color: strong ? g.tintStrong : g.tint,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: g.border, width: 0.8),
-      ),
+    Widget inner = Material(
+      color: strong ? Brand.surfaceContainerHigh : Brand.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(radius),
+      clipBehavior: clip ? Clip.antiAlias : Clip.none,
       child: Padding(
         padding: padding ?? const EdgeInsets.all(UiTokens.s4),
         child: child,
       ),
     );
-    if (clip) {
-      inner = ClipRRect(
-          borderRadius: BorderRadius.circular(radius), child: inner);
-    }
     if (width != null || height != null) {
       inner = SizedBox(width: width, height: height, child: inner);
     }
@@ -222,7 +215,8 @@ class GlassPanel extends StatelessWidget {
   }
 }
 
-/// 筛选 / 线路 / 选集标签：选中用强调色实底，未选用次级实底，无发光。
+/// 筛选 / 线路 / 选集标签：M3 FilterChip 形态。
+/// 未选 = surfaceContainerHigh，选中 = secondaryContainer（不用强调色发光）。
 class GlassChip extends StatelessWidget {
   const GlassChip({
     super.key,
@@ -240,8 +234,12 @@ class GlassChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
-    final Color fg = selected ? Brand.onAccent : Brand.sub;
+    final Color bg = selected
+        ? Brand.secondaryContainer
+        : Brand.surfaceContainerHigh;
+    final Color fg = selected
+        ? Brand.onSecondaryContainer
+        : Brand.onSurfaceVariant;
     final Widget body = AnimatedContainer(
       duration: UiTokens.fast,
       curve: UiTokens.ease,
@@ -250,12 +248,8 @@ class GlassChip extends StatelessWidget {
         vertical: compact ? 7 : 9,
       ),
       decoration: BoxDecoration(
+        color: bg,
         borderRadius: BorderRadius.circular(UiTokens.rSm),
-        color: selected ? Brand.accent : g.tintStrong,
-        border: Border.all(
-          color: selected ? Brand.accent : g.border,
-          width: 1,
-        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -286,7 +280,8 @@ class GlassChip extends StatelessWidget {
   }
 }
 
-/// 主操作按钮：强调色实底，按下轻微缩放，无渐变、无抬起光晕。
+/// 主操作按钮：M3 FilledButton 形态，按下轻微缩放，无渐变 / 抬起光晕。
+/// subtle = FilledButton.tonal（secondaryContainer）。
 class GradientButton extends StatefulWidget {
   const GradientButton({
     super.key,
@@ -313,9 +308,13 @@ class _GradientButtonState extends State<GradientButton> {
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
     final bool enabled = widget.onTap != null && !widget.busy;
-    final Color fg = widget.subtle ? Brand.text : Brand.onAccent;
+    final Color bg = widget.subtle
+        ? Brand.secondaryContainer
+        : Brand.accent;
+    final Color fg = widget.subtle
+        ? Brand.onSecondaryContainer
+        : Brand.onAccent;
     final Widget content = Row(
       mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -348,9 +347,8 @@ class _GradientButtonState extends State<GradientButton> {
         padding: const EdgeInsets.symmetric(
             horizontal: UiTokens.s5, vertical: UiTokens.s3 + 2),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(UiTokens.rSm),
-          color: widget.subtle ? g.tintStrong : Brand.accent,
-          border: widget.subtle ? Border.all(color: g.border) : null,
+          color: bg,
+          borderRadius: BorderRadius.circular(UiTokens.rMd),
         ),
         child: content,
       ),
@@ -385,7 +383,7 @@ class Hairline extends StatelessWidget {
       );
 }
 
-/// 骨架：两个中性色之间轻扫，不用彩色微光。
+/// 骨架：两个中性 tonal 色之间轻扫，不用彩色微光。
 class SoftSkeleton extends StatefulWidget {
   const SoftSkeleton({
     super.key,
@@ -420,23 +418,87 @@ class _SoftSkeletonState extends State<SoftSkeleton>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (BuildContext c, Widget? _) => Container(
-        width: widget.width,
-        height: widget.height,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(widget.radius),
-          gradient: LinearGradient(
-            colors: <Color>[g.tintStrong, Brand.surfaceHigh, g.tintStrong],
-            stops: <double>[0, 0.35 + _c.value * 0.3, 1],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (BuildContext c, Widget? _) => Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            gradient: LinearGradient(
+              colors: <Color>[
+                Brand.surfaceContainer,
+                Brand.surfaceContainerHighest,
+                Brand.surfaceContainer,
+              ],
+              stops: <double>[0, 0.35 + _c.value * 0.3, 1],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
+}
+
+/// Kazumi 式分组列表：一个小标题 + 一组 2px 间隔的 tonal 行。
+/// 设置 / 我的 / 任务 / 消息等页面统一用它建立层次。
+class TonalGroup extends StatelessWidget {
+  const TonalGroup({
+    super.key,
+    required this.children,
+    this.title,
+    this.description,
+    this.padding = const EdgeInsets.symmetric(horizontal: UiTokens.s4),
+  });
+  final List<Widget> children;
+  final String? title;
+  final String? description;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (title != null) ...<Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    UiTokens.s2, UiTokens.s2, UiTokens.s2, UiTokens.s2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(title!,
+                        style: TextStyle(
+                            fontSize: UiTokens.t13,
+                            fontWeight: FontWeight.w700,
+                            color: Brand.accent)),
+                    if (description != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(description!,
+                            style: TextStyle(
+                                fontSize: UiTokens.t11,
+                                color: Brand.onSurfaceVariant)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            for (int i = 0; i < children.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(height: 2),
+              Material(
+                color: Brand.surfaceContainerLow,
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(i == 0 ? UiTokens.rLg : 4),
+                  bottom: Radius.circular(
+                      i == children.length - 1 ? UiTokens.rLg : 4),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: children[i],
+              ),
+            ],
+          ],
+        ),
+      );
 }

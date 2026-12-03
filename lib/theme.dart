@@ -45,6 +45,20 @@ class Palette {
     required this.coolGradient,
     required this.softShadow,
     required this.goldShadow,
+    // Material 3 tonal 层（Kazumi 的分组卡片 / 磁贴 / 选中态全部靠这些）
+    required this.surfaceContainerLowest,
+    required this.surfaceContainerLow,
+    required this.surfaceContainer,
+    required this.surfaceContainerHigh,
+    required this.surfaceContainerHighest,
+    required this.primaryContainer,
+    required this.onPrimaryContainer,
+    required this.secondaryContainer,
+    required this.onSecondaryContainer,
+    required this.tertiaryContainer,
+    required this.onTertiaryContainer,
+    required this.onSurfaceVariant,
+    required this.outlineVariant,
   });
 
   final bool isDark;
@@ -68,6 +82,19 @@ class Palette {
   final LinearGradient posterFade;
   final List<BoxShadow> softShadow;
   final List<BoxShadow> goldShadow;
+  final Color surfaceContainerLowest;
+  final Color surfaceContainerLow;
+  final Color surfaceContainer;
+  final Color surfaceContainerHigh;
+  final Color surfaceContainerHighest;
+  final Color primaryContainer;
+  final Color onPrimaryContainer;
+  final Color secondaryContainer;
+  final Color onSecondaryContainer;
+  final Color tertiaryContainer;
+  final Color onTertiaryContainer;
+  final Color onSurfaceVariant;
+  final Color outlineVariant;
 
   Color get gold => accent;
   Color get goldDeep => accent;
@@ -117,6 +144,19 @@ Palette buildPalette(bool dark, AccentPreset preset) {
       posterFade: Palette._posterFade,
       softShadow: const <BoxShadow>[],
       goldShadow: const <BoxShadow>[],
+      surfaceContainerLowest: const Color(0xFFFFFFFF),
+      surfaceContainerLow: const Color(0xFFF7F6F3),
+      surfaceContainer: const Color(0xFFF1F0ED),
+      surfaceContainerHigh: const Color(0xFFEBEAE6),
+      surfaceContainerHighest: const Color(0xFFE4E2DE),
+      primaryContainer: accentSoft,
+      onPrimaryContainer: const Color(0xFF1B1D21),
+      secondaryContainer: const Color(0xFFE9E8E3),
+      onSecondaryContainer: const Color(0xFF1B1D21),
+      tertiaryContainer: const Color(0xFFF0E7DA),
+      onTertiaryContainer: const Color(0xFF1B1D21),
+      onSurfaceVariant: const Color(0xFF5F646D),
+      outlineVariant: const Color(0x24000000),
     );
   }
   return Palette(
@@ -144,6 +184,20 @@ Palette buildPalette(bool dark, AccentPreset preset) {
     posterFade: Palette._posterFade,
     softShadow: const <BoxShadow>[],
     goldShadow: const <BoxShadow>[],
+    surfaceContainerLowest: const Color(0xFF0D0F13),
+    surfaceContainerLow: const Color(0xFF171B21),
+    surfaceContainer: const Color(0xFF1C2027),
+    surfaceContainerHigh: const Color(0xFF242932),
+    surfaceContainerHighest: const Color(0xFF2C313B),
+    primaryContainer: Color.alphaBlend(
+        accent.withOpacity(0.26), const Color(0xFF1C2027)),
+    onPrimaryContainer: const Color(0xFFECEEF1),
+    secondaryContainer: const Color(0xFF2A2F38),
+    onSecondaryContainer: const Color(0xFFECEEF1),
+    tertiaryContainer: const Color(0xFF332E28),
+    onTertiaryContainer: const Color(0xFFECEEF1),
+    onSurfaceVariant: const Color(0xFF9BA2AD),
+    outlineVariant: const Color(0x24FFFFFF),
   );
 }
 
@@ -188,6 +242,20 @@ class Brand {
   static List<BoxShadow> get softShadow => _p.softShadow;
   static List<BoxShadow> get goldShadow => _p.goldShadow;
   static bool get isDark => _p.isDark;
+  // M3 tonal 层：组件和页面可直接取，深浅 / 强调色切换时同步变化。
+  static Color get surfaceContainerLowest => _p.surfaceContainerLowest;
+  static Color get surfaceContainerLow => _p.surfaceContainerLow;
+  static Color get surfaceContainer => _p.surfaceContainer;
+  static Color get surfaceContainerHigh => _p.surfaceContainerHigh;
+  static Color get surfaceContainerHighest => _p.surfaceContainerHighest;
+  static Color get primaryContainer => _p.primaryContainer;
+  static Color get onPrimaryContainer => _p.onPrimaryContainer;
+  static Color get secondaryContainer => _p.secondaryContainer;
+  static Color get onSecondaryContainer => _p.onSecondaryContainer;
+  static Color get tertiaryContainer => _p.tertiaryContainer;
+  static Color get onTertiaryContainer => _p.onTertiaryContainer;
+  static Color get onSurfaceVariant => _p.onSurfaceVariant;
+  static Color get outlineVariant => _p.outlineVariant;
 }
 
 /// 外观状态：深浅模式 + 强调色，持久化到 SharedPreferences。
@@ -249,6 +317,19 @@ ThemeData buildBrandTheme() {
     error: p.danger,
     onError: Colors.white,
     outline: glass.border,
+    outlineVariant: p.outlineVariant,
+    onSurfaceVariant: p.onSurfaceVariant,
+    surfaceContainerLowest: p.surfaceContainerLowest,
+    surfaceContainerLow: p.surfaceContainerLow,
+    surfaceContainer: p.surfaceContainer,
+    surfaceContainerHigh: p.surfaceContainerHigh,
+    surfaceContainerHighest: p.surfaceContainerHighest,
+    primaryContainer: p.primaryContainer,
+    onPrimaryContainer: p.onPrimaryContainer,
+    secondaryContainer: p.secondaryContainer,
+    onSecondaryContainer: p.onSecondaryContainer,
+    tertiaryContainer: p.tertiaryContainer,
+    onTertiaryContainer: p.onTertiaryContainer,
   );
   return ThemeData(
     useMaterial3: true,
@@ -270,9 +351,9 @@ ThemeData buildBrandTheme() {
       iconTheme: IconThemeData(color: p.text),
       titleTextStyle: TextStyle(
           color: p.text,
-          fontSize: UiTokens.t17,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.2),
+          fontSize: UiTokens.t26,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3),
     ),
     textTheme: TextTheme(
       displaySmall: TextStyle(
@@ -302,21 +383,22 @@ ThemeData buildBrandTheme() {
       labelSmall: TextStyle(color: p.faint, fontSize: UiTokens.t11),
     ),
     cardTheme: CardTheme(
-      color: glass.tint,
+      color: p.surfaceContainerLow,
       elevation: 0,
       margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(UiTokens.rMd),
-        side: BorderSide(color: glass.border),
+        borderRadius: BorderRadius.circular(UiTokens.rLg),
       ),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: glass.tint,
-      selectedColor: p.accentSoft,
-      labelStyle: TextStyle(color: p.text, fontSize: UiTokens.t12),
-      secondaryLabelStyle:
-          TextStyle(color: p.accent, fontSize: UiTokens.t12),
-      side: BorderSide(color: glass.border),
+      backgroundColor: p.surfaceContainerHigh,
+      selectedColor: p.secondaryContainer,
+      labelStyle: TextStyle(
+          color: p.onSurfaceVariant, fontSize: UiTokens.t12),
+      secondaryLabelStyle: TextStyle(
+          color: p.onSecondaryContainer, fontSize: UiTokens.t12),
+      side: BorderSide.none,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(UiTokens.rSm)),
       padding: const EdgeInsets.symmetric(
@@ -338,11 +420,10 @@ ThemeData buildBrandTheme() {
               : glass.tintStrong),
     ),
     dialogTheme: DialogTheme(
-      backgroundColor: glass.tintStrong,
+      backgroundColor: p.surfaceContainerHigh,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(UiTokens.rLg),
-        side: BorderSide(color: glass.border),
+        borderRadius: BorderRadius.circular(UiTokens.rXl),
       ),
       titleTextStyle: TextStyle(
           color: p.text, fontSize: UiTokens.t17, fontWeight: FontWeight.w600),
@@ -350,7 +431,7 @@ ThemeData buildBrandTheme() {
           TextStyle(color: p.sub, fontSize: UiTokens.t13, height: 1.6),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: glass.tintStrong,
+      backgroundColor: p.surfaceContainerLow,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -365,19 +446,19 @@ ThemeData buildBrandTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: glass.tint,
+      fillColor: p.surfaceContainerHigh,
       hintStyle: TextStyle(color: p.faint, fontSize: UiTokens.t14),
       labelStyle: TextStyle(color: p.sub, fontSize: UiTokens.t14),
       contentPadding: const EdgeInsets.symmetric(
           horizontal: UiTokens.s4, vertical: UiTokens.s4),
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(UiTokens.rSm),
+          borderRadius: BorderRadius.circular(UiTokens.rMd),
           borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(UiTokens.rSm),
-          borderSide: BorderSide(color: glass.border)),
+          borderRadius: BorderRadius.circular(UiTokens.rMd),
+          borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(UiTokens.rSm),
+          borderRadius: BorderRadius.circular(UiTokens.rMd),
           borderSide: BorderSide(color: p.accent, width: 1.4)),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -393,18 +474,24 @@ ThemeData buildBrandTheme() {
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: glass.tintStrong,
+      backgroundColor: p.surfaceContainerHighest,
       contentTextStyle:
           TextStyle(color: p.text, fontSize: UiTokens.t13),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(UiTokens.rSm),
-        side: BorderSide(color: glass.border),
       ),
     ),
     dividerTheme:
         DividerThemeData(color: glass.hairline, thickness: 0.7, space: 1),
     progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: p.accent, linearTrackColor: glass.tintStrong),
+        color: p.accent, linearTrackColor: p.surfaceContainerHighest),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: <TargetPlatform, PageTransitionsBuilder>{
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+      },
+    ),
   );
 }

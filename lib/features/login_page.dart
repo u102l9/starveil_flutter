@@ -97,20 +97,31 @@ class _LoginPageState extends State<LoginPage> {
             ListView(
           padding: EdgeInsets.fromLTRB(24, 32, 24, 30),
           children: <Widget>[
-            Center(child: BrandMark(size: 56, glow: false)),
-            SizedBox(height: 20),
+            Center(
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: Brand.primaryContainer,
+                  borderRadius: BorderRadius.circular(UiTokens.rLg),
+                ),
+                child: Icon(Icons.play_circle_filled_rounded,
+                    size: 34, color: Brand.onPrimaryContainer),
+              ),
+            ),
+            const SizedBox(height: UiTokens.s5),
             Center(
               child: Text(AppConfig.appName,
                   style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w500,
+                      fontSize: UiTokens.t26,
+                      fontWeight: FontWeight.w700,
                       color: Brand.onImage)),
             ),
-            SizedBox(height: 6),
+            const SizedBox(height: 6),
             Center(
               child: Text(AppConfig.slogan,
                   style: TextStyle(
-                      fontSize: 12,
+                      fontSize: UiTokens.t12,
                       color: Brand.onImage.withOpacity(0.78))),
             ),
             SizedBox(height: 32),

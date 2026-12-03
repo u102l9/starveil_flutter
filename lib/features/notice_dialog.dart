@@ -66,10 +66,9 @@ class NoticeDialog {
       barrierDismissible: force ? false : true,
       builder: (BuildContext c) => StatefulBuilder(
         builder: (BuildContext c2, StateSetter setLocal) => Dialog(
-          backgroundColor: c2.qx.tintStrong,
+          backgroundColor: Brand.surfaceContainerHigh,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(UiTokens.rLg),
-              side: BorderSide(color: c2.qx.border)),
+              borderRadius: BorderRadius.circular(UiTokens.rXl)),
           child: Padding(
             padding: EdgeInsets.fromLTRB(22, 22, 22, 18),
             child: Column(
@@ -78,8 +77,8 @@ class NoticeDialog {
               children: <Widget>[
                 Text(title,
                     style: TextStyle(
-                        fontSize: UiTokens.t17,
-                        fontWeight: FontWeight.w600,
+                        fontSize: UiTokens.t20,
+                        fontWeight: FontWeight.w700,
                         color: Brand.text)),
                 SizedBox(height: 14),
                 ConstrainedBox(

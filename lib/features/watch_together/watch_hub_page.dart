@@ -102,9 +102,9 @@ class _WatchHubPageState extends State<WatchHubPage> {
       builder: (BuildContext c) => AlertDialog(
         backgroundColor: Brand.surface,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12)),
+            borderRadius: BorderRadius.circular(UiTokens.rMd)),
         title: Text('一起看连接失败',
-            style: TextStyle(fontSize: 16, color: Brand.text)),
+            style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,8 +282,8 @@ class _WatchHubPageState extends State<WatchHubPage> {
         margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-            color: Brand.surface,
-            borderRadius: BorderRadius.circular(11),
+            color: Brand.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(UiTokens.rMd),
             border: Border.all(color: Brand.line)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

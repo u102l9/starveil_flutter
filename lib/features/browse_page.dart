@@ -470,7 +470,7 @@ class _BrowsePageState extends State<BrowsePage> {
                   Expanded(
                     child: Text(title,
                         style: TextStyle(
-                            fontSize: 15, color: Brand.text)),
+                            fontSize: UiTokens.t15, color: Brand.text)),
                   ),
                   Text('${list.length} 部',
                       style: TextStyle(fontSize: 11.5, color: Brand.faint)),
@@ -528,8 +528,8 @@ class _BrowsePageState extends State<BrowsePage> {
             .toString();
         return Container(
           decoration: BoxDecoration(
-            color: Brand.surface,
-            borderRadius: BorderRadius.circular(10),
+            color: Brand.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(UiTokens.rMd),
             border: Border.all(color: Brand.line),
           ),
           padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
@@ -673,7 +673,7 @@ class _TopTab extends StatelessWidget {
             children: <Widget>[
               Text(label,
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: UiTokens.t15,
                     color: selected ? Brand.accent : Brand.text,
                   )),
               SizedBox(height: 5),
@@ -730,8 +730,8 @@ class _TypeTile extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.centerLeft,
           decoration: BoxDecoration(
-            color: Brand.surface,
-            borderRadius: BorderRadius.circular(10),
+            color: Brand.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(UiTokens.rMd),
             border: Border.all(color: Brand.line),
           ),
           child: Text(name,
@@ -815,7 +815,7 @@ class _FooterState extends State<_Footer> {
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             decoration: BoxDecoration(
-              color: Brand.surfaceHigh,
+              color: Brand.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Brand.line),
             ),

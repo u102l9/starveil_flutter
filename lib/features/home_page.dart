@@ -12,6 +12,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import 'generic_page.dart';
 import '../shared/ui/kit.dart';
+import '../shared/ui/adaptive.dart';
 
 Future<Map<String, ApiEnvelope>> _load(QixingApi api) async {
   Future<ApiEnvelope> safe(Future<ApiEnvelope> f) async {
@@ -167,7 +168,7 @@ class _HomeBody extends StatelessWidget {
             _Hero(
               vod: heroVod,
               origin: origin,
-              height: wide ? (veryWide ? 420 : 360) : 280,
+              height: wide ? (veryWide ? 220 : 200) : 180,
             ),
             const SizedBox(height: UiTokens.s2),
           ];
@@ -217,7 +218,7 @@ class _HomeBody extends StatelessWidget {
                     horizontal: UiTokens.s4),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: gridColumnsFor(box.maxWidth),
-                  childAspectRatio: 0.62,
+                  childAspectRatio: 0.56,
                   crossAxisSpacing: UiTokens.s3,
                   mainAxisSpacing: UiTokens.s4,
                 ),
@@ -232,10 +233,12 @@ class _HomeBody extends StatelessWidget {
             }
           }
 
-          return ListView(
-            key: const PageStorageKey<String>('home_feed'),
-            padding: const EdgeInsets.only(bottom: UiTokens.s10),
-            children: blocks,
+          return ContentWidth(
+            child: ListView(
+              key: const PageStorageKey<String>('home_feed'),
+              padding: const EdgeInsets.only(bottom: UiTokens.s10),
+              children: blocks,
+            ),
           );
         },
       );

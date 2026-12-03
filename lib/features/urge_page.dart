@@ -103,8 +103,8 @@ class _UrgePageState extends State<UrgePage> {
         margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-            color: Brand.surface,
-            borderRadius: BorderRadius.circular(11),
+            color: Brand.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(UiTokens.rMd),
             border: Border.all(color: Brand.line)),
         child: Row(children: <Widget>[
           Icon(Icons.alarm_rounded, size: 19, color: Brand.accent),
@@ -174,8 +174,8 @@ class _UrgePageState extends State<UrgePage> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                  color: Brand.surface,
-                  borderRadius: BorderRadius.circular(10),
+                  color: Brand.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(UiTokens.rMd),
                   border: Border.all(color: Brand.line)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
