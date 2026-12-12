@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/config/app_config.dart';
 import '../core/network/api_paths.dart';
+import '../shared/ui/kit.dart';
 import '../state/app_state.dart';
 import 'browse_page.dart';
 import 'generic_page.dart';
@@ -62,21 +63,28 @@ class _AppShellState extends State<AppShell> {
     ];
 
     if (wide) {
+      final QxGlass g = context.qx;
       return Scaffold(
         body: Row(
           children: <Widget>[
-            NavigationRail(
-              selectedIndex: _index,
-              onDestinationSelected: _go,
-              labelType: NavigationRailLabelType.all,
-              leading: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  AppConfig.appName,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+            Container(
+              decoration: BoxDecoration(
+                color: g.tintStrong,
+                border: Border(right: BorderSide(color: g.border, width: 0.8)),
+                boxShadow: g.panelShadow,
               ),
-              destinations: const <NavigationRailDestination>[
+              child: NavigationRail(
+                selectedIndex: _index,
+                onDestinationSelected: _go,
+                labelType: NavigationRailLabelType.all,
+                leading: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    AppConfig.appName,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                destinations: const <NavigationRailDestination>[
                 NavigationRailDestination(
                   icon: Icon(Icons.home_outlined),
                   selectedIcon: Icon(Icons.home_rounded),
@@ -98,6 +106,7 @@ class _AppShellState extends State<AppShell> {
                   label: Text('我的'),
                 ),
               ],
+              ),
             ),
             const VerticalDivider(width: 1),
             Expanded(child: IndexedStack(index: _index, children: stack)),
@@ -106,7 +115,7 @@ class _AppShellState extends State<AppShell> {
       );
     }
     return Scaffold(
-      body: IndexedStack(index: _index, children: stack),
+      body: AmbientBackdrop(child: IndexedStack(index: _index, children: stack)),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: _go,

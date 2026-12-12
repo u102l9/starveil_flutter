@@ -7,6 +7,7 @@ import '../core/network/api_response.dart';
 import '../models/entities.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
+import '../shared/ui/kit.dart';
 import '../theme.dart';
 import 'generic_page.dart';
 
@@ -20,13 +21,15 @@ class UserPage extends StatelessWidget {
     final api = state.api;
     return Scaffold(
       appBar: AppBar(title: const Text('我的')),
-      body: api == null
-          ? const ErrorState('未连接服务器')
-          : AsyncList<ApiEnvelope>(
-              reloadKey: state.authVersion,
-              loader: () => _safeUser(api),
-              builder: (BuildContext c, ApiEnvelope env) => _Menu(env: env, state: state),
-            ),
+      body: AmbientBackdrop(
+        child: api == null
+            ? const ErrorState('未连接服务器')
+            : AsyncList<ApiEnvelope>(
+                reloadKey: state.authVersion,
+                loader: () => _safeUser(api),
+                builder: (BuildContext c, ApiEnvelope env) => _Menu(env: env, state: state),
+              ),
+      ),
     );
   }
 

@@ -8,6 +8,7 @@ import '../core/network/update_checker.dart';
 import '../core/platform/capabilities.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
+import '../shared/ui/kit.dart';
 import '../theme.dart';
 import 'generic_page.dart';
 import 'notice_dialog.dart';
@@ -72,9 +73,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
-      body: ListView(
-        padding: const EdgeInsets.all(Spacing.lg),
-        children: <Widget>[
+      body: AmbientBackdrop(
+        child: ListView(
+          padding: const EdgeInsets.all(Spacing.lg),
+          children: <Widget>[
           Card(
             child: Padding(
               padding: const EdgeInsets.all(Spacing.lg),
@@ -162,6 +164,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

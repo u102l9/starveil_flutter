@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/config/app_prefs.dart';
 import '../core/network/api_paths.dart';
 import '../state/app_state.dart';
+import '../shared/ui/kit.dart';
 import '../theme.dart';
 import 'generic_page.dart';
 
@@ -61,8 +62,9 @@ class _SearchPageState extends State<SearchPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('找片子')),
-      body: Column(
-        children: <Widget>[
+      body: AmbientBackdrop(
+        child: Column(
+          children: <Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(Spacing.lg, Spacing.md, Spacing.lg, Spacing.sm),
             child: Row(
@@ -116,6 +118,7 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

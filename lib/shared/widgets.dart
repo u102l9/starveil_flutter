@@ -1,7 +1,10 @@
+import 'dart:ui' show ImageFilter;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../models/entities.dart';
 import '../theme.dart';
+import 'ui/adaptive.dart';
+import 'ui/kit.dart';
 
 /// 相对图片地址按内置 origin 补全。
 String resolveImage(String pic, String origin) {
@@ -117,7 +120,7 @@ class PosterCard extends StatelessWidget {
                     Positioned(
                       top: 6,
                       right: 6,
-                      child: _ScoreBadge(score: vod.score, scheme: scheme),
+                      child: _PosterScore(score: vod.score, scheme: scheme),
                     ),
                 ],
               ),
@@ -151,8 +154,8 @@ class PosterCard extends StatelessWidget {
   }
 }
 
-class _ScoreBadge extends StatelessWidget {
-  const _ScoreBadge({required this.score, required this.scheme});
+class _PosterScore extends StatelessWidget {
+  const _PosterScore({required this.score, required this.scheme});
   final String score;
   final ColorScheme scheme;
 
@@ -439,8 +442,8 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-/// 海报卡片别名（兼容旧页面）。
-class VodCard extends StatelessWidget {
+/// 海报卡片别名（兼容旧页面），桌面 hover 轻抬 + 内部评分角标。
+class VodCard extends StatefulWidget {
   const VodCard({
     super.key,
     required this.vod,
@@ -454,7 +457,83 @@ class VodCard extends StatelessWidget {
   final int index;
 
   @override
-  Widget build(BuildContext context) => PosterCard(vod: vod, origin: origin, onTap: onTap);
+  State<VodCard> createState() => _VodCardState();
+}
+
+class _VodCardState extends State<VodCard> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String url = resolveImage(widget.vod.pic, widget.origin);
+    final String note = widget.vod.remarks.isNotEmpty ? widget.vod.remarks : widget.vod.year;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              AspectRatio(
+                aspectRatio: 0.65,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    PosterImage(url: url),
+                    if (widget.vod.score.trim().isNotEmpty)
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: _MiniScore(score: widget.vod.score),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                widget.vod.name.isEmpty ? '未命名影片' : widget.vod.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: scheme.onSurface),
+              ),
+              if (note.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 内部评分角标（不与 cinema.dart 交叉引用）。
+class _MiniScore extends StatelessWidget {
+  const _MiniScore({required this.score});
+  final String score;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(6)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.star_rounded, size: 11, color: scheme.onPrimaryContainer),
+          const SizedBox(width: 3),
+          Text(score, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: scheme.onPrimaryContainer)),
+        ],
+      ),
+    );
+  }
 }
 
 /// 海报网格。
@@ -478,14 +557,15 @@ class VodGrid extends StatelessWidget {
         builder: (BuildContext c, BoxConstraints box) {
           final int cols = gridColumnsFor(box.maxWidth);
           return GridView.builder(
+            key: const PageStorageKey<String>('vod_grid'),
             padding: padding,
             shrinkWrap: shrinkWrap,
             physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
             itemCount: items.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: cols,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 16,
+              crossAxisSpacing: Adaptive.gutter(box.maxWidth),
+              mainAxisSpacing: Adaptive.gutter(box.maxWidth),
               childAspectRatio: 0.56,
             ),
             itemBuilder: (BuildContext c, int i) => PosterCard(
@@ -581,50 +661,6 @@ class ApiErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ErrorState(message, onRetry: onRetry);
-}
-
-/// 空态（兼容 cinema 旧名）。
-class EmptyStateView extends StatelessWidget {
-  const EmptyStateView({
-    super.key,
-    required this.title,
-    this.hint,
-    this.icon = Icons.movie_filter_outlined,
-    this.actionLabel,
-    this.onAction,
-    this.compact = false,
-  });
-  final String title;
-  final String? hint;
-  final IconData icon;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: compact ? 40 : 56, color: scheme.outline),
-          const SizedBox(height: Spacing.lg),
-          Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: compact ? 14 : 16, fontWeight: FontWeight.w600, color: scheme.onSurface)),
-          if (hint != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(hint!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-            ),
-          if (actionLabel != null && onAction != null)
-            Padding(
-              padding: const EdgeInsets.only(top: Spacing.lg),
-              child: OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 /// 顶栏。
@@ -768,7 +804,10 @@ class SoftCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => Card(child: Padding(padding: padding, child: child));
+  Widget build(BuildContext context) => GlassPanel(
+        padding: padding,
+        child: child,
+      );
 }
 
 /// 海报背景头。

@@ -6,6 +6,7 @@ import '../core/config/app_prefs.dart';
 import '../core/platform/capabilities.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
+import '../shared/ui/kit.dart';
 import '../theme.dart';
 
 class LoginPage extends StatefulWidget {
@@ -80,8 +81,9 @@ class _LoginPageState extends State<LoginPage> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('登录')),
-      body: SafeArea(
-        child: ListView(
+      body: AmbientBackdrop(
+        child: SafeArea(
+          child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 30),
           children: <Widget>[
             Center(
@@ -165,6 +167,7 @@ class _LoginPageState extends State<LoginPage> {
             ],
           ],
         ),
+      ),
       ),
     );
   }

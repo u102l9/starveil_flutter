@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/config/app_prefs.dart';
+import 'shared/ui/kit.dart' show UiTokens, QxGlass, buildQxGlass;
 
 /// 外观模式。
 enum ThemeModePref { system, light, dark }
@@ -24,10 +25,12 @@ ThemeData buildAppTheme(Brightness brightness) {
     seedColor: kSeedColor,
     brightness: brightness,
   );
+  final QxGlass glass = buildQxGlass();
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
+    extensions: <ThemeExtension<dynamic>>[glass],
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surface,
       foregroundColor: scheme.onSurface,
@@ -36,7 +39,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       centerTitle: false,
       titleTextStyle: TextStyle(
         color: scheme.onSurface,
-        fontSize: 22,
+        fontSize: UiTokens.t20,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.2,
       ),
@@ -50,7 +53,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     chipTheme: ChipThemeData(
       side: BorderSide.none,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(UiTokens.rXs)),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       labelStyle: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
     ),
@@ -121,6 +124,26 @@ ThemeData buildAppTheme(Brightness brightness) {
       showDragHandle: true,
       elevation: 0,
     ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: scheme.primary,
+      inactiveTrackColor: scheme.surfaceContainerHighest,
+      thumbColor: scheme.primary,
+      trackHeight: 3,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: scheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith<Color>(
+        (Set<WidgetState> s) => s.contains(WidgetState.selected) ? scheme.primary : scheme.outline,
+      ),
+      trackColor: WidgetStateProperty.resolveWith<Color>(
+        (Set<WidgetState> s) => s.contains(WidgetState.selected)
+            ? scheme.primary.withValues(alpha: 0.42)
+            : scheme.surfaceContainerHighest,
+      ),
+    ),
   );
 }
 
@@ -167,8 +190,6 @@ Brightness effectiveBrightness(ThemeModePref mode, Brightness platform) {
 /// 兼容层：把历史代码里的 `Brand.xxx` 映射到标准 MD3 色值。
 /// 新代码请直接用 `Theme.of(context).colorScheme`。
 class Brand {
-  Brand._();
-
   static Brightness _brightness = Brightness.dark;
 
   static ColorScheme get _scheme => ColorScheme.fromSeed(

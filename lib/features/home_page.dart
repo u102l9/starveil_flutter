@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +7,8 @@ import '../core/network/api_paths.dart';
 import '../core/network/api_response.dart';
 import '../models/entities.dart';
 import '../shared/widgets.dart';
+import '../shared/ui/cinema.dart';
+import '../shared/ui/kit.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'generic_page.dart';
@@ -96,20 +97,22 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: api == null
-          ? const ErrorState('未连接服务器')
-          : RefreshIndicator(
-              onRefresh: () async {
-                setState(() => _refreshKey++);
-                await Future<void>.delayed(const Duration(milliseconds: 420));
-              },
-              child: AsyncList<Map<String, ApiEnvelope>>(
-                reloadKey: _refreshKey,
-                loader: () => _load(api),
-                builder: (BuildContext c, Map<String, ApiEnvelope> data) =>
-                    _HomeBody(data: data, origin: state.origin, state: state),
+      body: AmbientBackdrop(
+        child: api == null
+            ? const ErrorState('未连接服务器')
+            : RefreshIndicator(
+                onRefresh: () async {
+                  setState(() => _refreshKey++);
+                  await Future<void>.delayed(const Duration(milliseconds: 420));
+                },
+                child: AsyncList<Map<String, ApiEnvelope>>(
+                  reloadKey: _refreshKey,
+                  loader: () => _load(api),
+                  builder: (BuildContext c, Map<String, ApiEnvelope> data) =>
+                      _HomeBody(data: data, origin: state.origin, state: state),
+                ),
               ),
-            ),
+      ),
     );
   }
 }
@@ -143,7 +146,13 @@ class _HomeBody extends StatelessWidget {
         final VodItem heroVod = sections['banner']?.first ?? sections.values.first.first;
         final List<Widget> blocks = <Widget>[
           const SizedBox(height: Spacing.lg),
-          _Hero(vod: heroVod, origin: origin),
+          HeroBanner(
+            vod: heroVod,
+            origin: origin,
+            onTap: () {
+              if (heroVod.id > 0) c.push('/detail/${heroVod.id}');
+            },
+          ),
           const SizedBox(height: Spacing.sm),
         ];
 
@@ -175,119 +184,6 @@ class _HomeBody extends StatelessWidget {
           children: blocks,
         );
       },
-    );
-  }
-}
-
-/// 首页主推：海报模糊铺底 + 清晰海报 + 标题 + 播放按钮。
-class _Hero extends StatelessWidget {
-  const _Hero({required this.vod, required this.origin});
-  final VodItem vod;
-  final String origin;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final String url = resolveImage(vod.pic, origin);
-    final List<String> meta = <String>[
-      if (vod.year.isNotEmpty) vod.year,
-      if (vod.typeName.isNotEmpty) vod.typeName,
-      if (vod.area.isNotEmpty) vod.area,
-    ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: SizedBox(
-          height: 200,
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              if (url.isNotEmpty)
-                ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28, tileMode: TileMode.decal),
-                  child: Transform.scale(
-                    scale: 1.3,
-                    child: PosterImage(url: url, radius: 0),
-                  ),
-                )
-              else
-                ColoredBox(color: scheme.surfaceContainerHigh),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: <Color>[
-                      scheme.surface.withValues(alpha: 0.1),
-                      scheme.surface.withValues(alpha: 0.7),
-                      scheme.surface,
-                    ],
-                    stops: const <double>[0.0, 0.6, 1.0],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(Spacing.lg),
-                child: Row(
-                  children: <Widget>[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: AspectRatio(
-                        aspectRatio: 0.65,
-                        child: PosterImage(url: url),
-                      ),
-                    ),
-                    const SizedBox(width: Spacing.lg),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Text(
-                            '今日推荐',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.primary),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            vod.name.isEmpty ? '未命名影片' : vod.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              height: 1.2,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                          if (meta.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                meta.join('  ·  '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-                              ),
-                            ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: () {
-                              if (vod.id > 0) context.push('/detail/${vod.id}');
-                            },
-                            icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                            label: const Text('立即播放'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

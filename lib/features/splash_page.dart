@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../core/config/app_config.dart';
 import '../state/app_state.dart';
+import '../shared/ui/kit.dart';
 import '../theme.dart';
 
 class SplashPage extends StatefulWidget {
@@ -37,10 +38,11 @@ class _SplashPageState extends State<SplashPage> {
     final bool failed = s.status == BootStatus.failed;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Spacing.xl),
-          child: Column(
+      body: AmbientBackdrop(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.xl),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Container(
@@ -82,6 +84,7 @@ class _SplashPageState extends State<SplashPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
