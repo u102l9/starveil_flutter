@@ -72,7 +72,13 @@ class _SettingsPageState extends State<SettingsPage> {
     final ThemeState theme = context.watch<ThemeState>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
+      appBar: AppBar(
+        title: const Text('设置'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+      ),
       body: AmbientBackdrop(
         child: ListView(
           padding: const EdgeInsets.all(Spacing.lg),

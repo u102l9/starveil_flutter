@@ -65,7 +65,7 @@ class _Menu extends StatelessWidget {
         _GroupCard(
           children: <Widget>[
             _Entry(icon: Icons.notifications_none_rounded, title: '消息中心', onTap: () => context.push('/generic', extra: GenericConfig(title: '消息中心', path: ApiPaths.messages))),
-            _Entry(icon: Icons.task_alt_rounded, title: '签到任务', onTap: () => context.push('/task')),
+            _Entry(icon: Icons.task_alt_rounded, title: '签到任务', route: '/task'),
             _Entry(icon: Icons.groups_outlined, title: '一起看', onTap: () => context.push('/watch')),
             _Entry(icon: Icons.chat_bubble_outline_rounded, title: '留言反馈', onTap: () => context.push('/feedback')),
             _Entry(icon: Icons.alarm_outlined, title: '催更', onTap: () => context.push('/urge')),
@@ -168,10 +168,11 @@ class _GroupCard extends StatelessWidget {
 }
 
 class _Entry extends StatelessWidget {
-  const _Entry({required this.icon, required this.title, required this.onTap});
+  const _Entry({required this.icon, required this.title, this.onTap, this.route});
   final IconData icon;
   final String title;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final String? route;
 
   @override
   Widget build(BuildContext context) {
@@ -179,7 +180,7 @@ class _Entry extends StatelessWidget {
       leading: Icon(icon),
       title: Text(title),
       trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: onTap,
+      onTap: route != null ? () => context.push(route!) : onTap,
     );
   }
 }
