@@ -7,7 +7,7 @@ enum ThemeModePref { system, light, dark }
 
 /// 强调色预设：同一套中性色阶，换一个 accent 就是另一套气质。
 enum AccentPreset {
-  brass('黄铜', 0xFFB8912F),
+  crimson('绯红', 0xFFE5484D),
   indigo('靛蓝', 0xFF4C6EF5),
   forest('墨绿', 0xFF2F855A),
   clay('赤陶', 0xFFC05F3C),
@@ -208,7 +208,7 @@ Palette buildPalette(bool dark, AccentPreset preset) {
 /// 代价是这些值不再是编译期常量，UI 文件里的 `const TextStyle(color: ...)`
 /// 要去掉 const（已批量处理）。
 class Brand {
-  static Palette _p = buildPalette(true, AccentPreset.brass);
+  static Palette _p = buildPalette(true, AccentPreset.crimson);
 
   static Palette get p => _p;
 
@@ -261,7 +261,7 @@ class Brand {
 /// 外观状态：深浅模式 + 强调色，持久化到 SharedPreferences。
 class ThemeState extends ChangeNotifier {
   ThemeModePref _mode = ThemeModePref.system;
-  AccentPreset _accent = AccentPreset.brass;
+  AccentPreset _accent = AccentPreset.crimson;
   Brightness _platform = Brightness.dark;
 
   ThemeModePref get mode => _mode;
@@ -277,7 +277,7 @@ class ThemeState extends ChangeNotifier {
         : ThemeModePref.system;
     _accent = (ai >= 0 && ai < AccentPreset.values.length)
         ? AccentPreset.values[ai]
-        : AccentPreset.brass;
+        : AccentPreset.crimson;
     Brand.apply(_mode, _accent, _platform);
     notifyListeners();
   }

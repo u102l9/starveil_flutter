@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../theme.dart';
@@ -166,10 +167,9 @@ class _CinemaPosterCardState extends State<CinemaPosterCard> {
   }
 }
 
-/// 今日推荐（借用 Kazumi 的「信息优先」思路）：左海报 + 右信息的 tonal 横卡。
-///
-/// 不再用整幅剧照 + 黑色渐隐 + 圆形播放键那套模板。片名、元信息、
-/// 按钮全部放在实色信息区，阅读和点击都更稳。
+/// 首页主推：海报模糊铺底，前景左清晰海报 + 右信息，右侧渐变压暗托底。
+/// 海报是竖版，直接铺满横幅会变形，所以背景放大模糊、前景放清晰竖版海报，
+/// 信息区永远落在实色底上，深浅主题下都保证可读。
 class HeroBanner extends StatelessWidget {
   const HeroBanner({
     super.key,
@@ -185,7 +185,7 @@ class HeroBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double h = height.clamp(150.0, 220.0);
+    final double h = height.clamp(160.0, 240.0);
     final String url = resolveImage(vod.pic, origin);
     final List<String> meta = <String>[
       if (vod.year.isNotEmpty) vod.year,
@@ -195,106 +195,145 @@ class HeroBanner extends StatelessWidget {
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: UiTokens.s4),
-      child: Material(
-        color: Brand.surfaceContainerLow,
+      child: ClipRRect(
         borderRadius: BorderRadius.circular(UiTokens.rLg),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: h,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                AspectRatio(
-                  aspectRatio: 0.65,
-                  child: url.isEmpty
-                      ? PosterPlaceholder(radius: 0)
-                      : CachedNetworkImage(
-                          imageUrl: url,
-                          fit: BoxFit.cover,
-                          errorWidget: (_, __, ___) =>
-                              PosterPlaceholder(radius: 0),
-                        ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(UiTokens.s4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text('今日推荐',
-                            style: TextStyle(
-                                fontSize: UiTokens.t12,
-                                fontWeight: FontWeight.w700,
-                                color: Brand.accent)),
-                        const SizedBox(height: UiTokens.s2),
-                        Text(
-                          vod.name.isEmpty ? '未命名影片' : vod.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: UiTokens.t20,
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
-                            color: Brand.text,
-                          ),
-                        ),
-                        if (meta.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 5),
-                            child: Text(
-                              meta.join('  ·  '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: UiTokens.t12,
-                                  color: Brand.onSurfaceVariant),
-                            ),
-                          ),
-                        if (vod.remarks.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 5),
-                            child: Text(
-                              vod.remarks,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: UiTokens.t12,
-                                  color: Brand.sub),
-                            ),
-                          ),
-                        const SizedBox(height: UiTokens.s3),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: UiTokens.s4, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: Brand.accent,
-                            borderRadius:
-                                BorderRadius.circular(UiTokens.rMd),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Text('查看详情',
-                                  style: TextStyle(
-                                      fontSize: UiTokens.t12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Brand.onAccent)),
-                              const SizedBox(width: 5),
-                              Icon(Icons.arrow_forward_rounded,
-                                  size: 14, color: Brand.onAccent),
-                            ],
-                          ),
-                        ),
-                      ],
+        child: SizedBox(
+          height: h,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              // 背景：海报放大模糊，撑满横幅
+              if (url.isNotEmpty)
+                ImageFiltered(
+                  imageFilter: ImageFilter.blur(
+                      sigmaX: 30, sigmaY: 30, tileMode: TileMode.decal),
+                  child: Transform.scale(
+                    scale: 1.3,
+                    child: CachedNetworkImage(
+                      imageUrl: url,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) =>
+                          ColoredBox(color: Brand.surfaceContainerLow),
                     ),
                   ),
+                )
+              else
+                ColoredBox(color: Brand.surfaceContainerLow),
+              // 遮罩：左透右压，把信息区垫在实色上
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: <Color>[
+                      Brand.surfaceContainerLow.withOpacity(0.10),
+                      Brand.surfaceContainerLow.withOpacity(0.58),
+                      Brand.surfaceContainerLow,
+                    ],
+                    stops: const <double>[0.0, 0.55, 1.0],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  ),
                 ),
-              ],
-            ),
+              ),
+              // 前景：左清晰海报 + 右信息
+              Padding(
+                padding: const EdgeInsets.all(UiTokens.s4),
+                child: Row(
+                  children: <Widget>[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(UiTokens.rSm),
+                      child: AspectRatio(
+                        aspectRatio: 0.65,
+                        child: url.isEmpty
+                            ? PosterPlaceholder(radius: 0)
+                            : CachedNetworkImage(
+                                imageUrl: url,
+                                fit: BoxFit.cover,
+                                errorWidget: (_, __, ___) =>
+                                    PosterPlaceholder(radius: 0),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: UiTokens.s4),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text('今日推荐',
+                              style: TextStyle(
+                                  fontSize: UiTokens.t12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Brand.accent)),
+                          const SizedBox(height: UiTokens.s2),
+                          Text(
+                            vod.name.isEmpty ? '未命名影片' : vod.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: UiTokens.t20,
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                              color: Brand.text,
+                            ),
+                          ),
+                          if (meta.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 5),
+                              child: Text(
+                                meta.join('  ·  '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: UiTokens.t12,
+                                    color: Brand.onSurfaceVariant),
+                              ),
+                            ),
+                          if (vod.remarks.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 5),
+                              child: Text(
+                                vod.remarks,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: UiTokens.t12,
+                                    color: Brand.sub),
+                              ),
+                            ),
+                          const SizedBox(height: UiTokens.s3),
+                          GestureDetector(
+                            onTap: onTap,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: UiTokens.s4, vertical: 9),
+                              decoration: BoxDecoration(
+                                color: Brand.accent,
+                                borderRadius:
+                                    BorderRadius.circular(UiTokens.rMd),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Icon(Icons.play_arrow_rounded,
+                                      size: 16, color: Brand.onAccent),
+                                  const SizedBox(width: 4),
+                                  Text('立即播放',
+                                      style: TextStyle(
+                                          fontSize: UiTokens.t12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Brand.onAccent)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

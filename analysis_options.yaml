@@ -9,6 +9,8 @@ analyzer:
   errors:
     deprecated_member_use: ignore
     prefer_const_literals_to_create_immutables: ignore
+  exclude:
+    - build/**
 
 linter:
   rules:
