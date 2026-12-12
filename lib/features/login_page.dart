@@ -7,10 +7,9 @@ import '../core/platform/capabilities.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
-import '../shared/ui/kit.dart';
 
 class LoginPage extends StatefulWidget {
-  LoginPage({super.key});
+  const LoginPage({super.key});
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
@@ -47,11 +46,7 @@ class _LoginPageState extends State<LoginPage> {
       _msg = null;
     });
     try {
-      // 必须走 AppState.signIn：它会刷新用户资料并通知所有页面重建。
-      // 以前直接 api.login 后 pop，AppState 不发通知，「我的」永远停在未登录。
-      await context
-          .read<AppState>()
-          .signIn(_name.text.trim(), _pwd.text.trim());
+      await context.read<AppState>().signIn(_name.text.trim(), _pwd.text.trim());
       if (mounted) context.pop(true);
     } catch (e) {
       if (mounted) setState(() => _msg = friendlyError(e));
@@ -70,8 +65,7 @@ class _LoginPageState extends State<LoginPage> {
       _msg = null;
     });
     try {
-      final String token =
-          'device_${DateTime.now().millisecondsSinceEpoch}';
+      final String token = 'device_${DateTime.now().millisecondsSinceEpoch}';
       await context.read<AppState>().signInDevice(token);
       if (mounted) context.pop(true);
     } catch (e) {
@@ -82,128 +76,96 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: BrandTopBar(title: '登录', showBack: true),
-        body: AmbientBackdrop(child: Stack(
-          children: <Widget>[
-            Positioned.fill(
-              child: PosterBackdrop(
-                url: context.watch<AppState>().backdropPoster,
-                height: MediaQuery.of(context).size.height,
-                darken: 0.86,
-                child: SizedBox.shrink(),
-              ),
-            ),
-            ListView(
-          padding: EdgeInsets.fromLTRB(24, 32, 24, 30),
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('登录')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 30),
           children: <Widget>[
             Center(
               child: Container(
-                width: 64,
-                height: 64,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
-                  color: Brand.primaryContainer,
-                  borderRadius: BorderRadius.circular(UiTokens.rLg),
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                child: Icon(Icons.play_circle_filled_rounded,
-                    size: 34, color: Brand.onPrimaryContainer),
+                child: Icon(Icons.play_arrow_rounded, size: 42, color: scheme.onPrimaryContainer),
               ),
             ),
-            const SizedBox(height: UiTokens.s5),
+            const SizedBox(height: Spacing.xl),
             Center(
-              child: Text(AppConfig.appName,
-                  style: TextStyle(
-                      fontSize: UiTokens.t26,
-                      fontWeight: FontWeight.w700,
-                      color: Brand.onImage)),
+              child: Text(AppConfig.appName, style: Theme.of(context).textTheme.headlineSmall),
             ),
             const SizedBox(height: 6),
             Center(
-              child: Text(AppConfig.slogan,
-                  style: TextStyle(
-                      fontSize: UiTokens.t12,
-                      color: Brand.onImage.withOpacity(0.78))),
+              child: Text(AppConfig.slogan, style: Theme.of(context).textTheme.bodySmall),
             ),
-            SizedBox(height: 32),
+            const SizedBox(height: Spacing.xxl),
             TextField(
               controller: _name,
-              decoration: InputDecoration(
-                hintText: '用户名',
-                prefixIcon: Icon(Icons.person_outline_rounded, size: 19),
+              decoration: const InputDecoration(
+                labelText: '用户名',
+                prefixIcon: Icon(Icons.person_outline_rounded),
               ),
             ),
-            SizedBox(height: 12),
+            const SizedBox(height: Spacing.md),
             TextField(
               controller: _pwd,
               obscureText: true,
-              decoration: InputDecoration(
-                hintText: '密码',
-                prefixIcon: Icon(Icons.lock_outline_rounded, size: 19),
+              decoration: const InputDecoration(
+                labelText: '密码',
+                prefixIcon: Icon(Icons.lock_outline_rounded),
               ),
             ),
-            SizedBox(height: 18),
+            const SizedBox(height: Spacing.lg),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: Checkbox(
-                    value: _agreed,
-                    activeColor: Brand.accent,
-                    checkColor: Brand.onAccent,
-                    side: BorderSide(color: Brand.faint),
-                    onChanged: (bool? v) async {
-                      final bool next = v ?? false;
-                      setState(() => _agreed = next);
-                      await AppPrefs.setAgreedTerms(next);
-                    },
-                  ),
+                Checkbox(
+                  value: _agreed,
+                  onChanged: (bool? v) async {
+                    final bool next = v ?? false;
+                    setState(() => _agreed = next);
+                    await AppPrefs.setAgreedTerms(next);
+                  },
                 ),
-                SizedBox(width: 6),
-                Text('我已阅读并同意',
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: Brand.onImage.withOpacity(0.82))),
+                const SizedBox(width: 4),
+                const Expanded(child: Text('我已阅读并同意', style: TextStyle(fontSize: 12))),
                 GestureDetector(
                   onTap: () => context.push('/legal', extra: 'agreement'),
-                  child: Text('《用户协议》',
-                      style: TextStyle(fontSize: 12, color: Brand.accent)),
+                  child: Text('《用户协议》', style: TextStyle(fontSize: 12, color: scheme.primary)),
                 ),
                 GestureDetector(
                   onTap: () => context.push('/legal', extra: 'privacy'),
-                  child: Text('《隐私政策》',
-                      style: TextStyle(fontSize: 12, color: Brand.accent)),
+                  child: Text('《隐私政策》', style: TextStyle(fontSize: 12, color: scheme.primary)),
                 ),
               ],
             ),
-            SizedBox(height: 20),
-            GoldButton(
-              label: _busy ? '正在登录…' : '登录',
-              icon: Icons.login_rounded,
-              onTap: _busy ? null : _login,
+            const SizedBox(height: Spacing.lg),
+            FilledButton.icon(
+              onPressed: _busy ? null : _login,
+              icon: const Icon(Icons.login_rounded),
+              label: Text(_busy ? '正在登录…' : '登录'),
             ),
             if (!Capabilities.smsAuth) ...<Widget>[
-              SizedBox(height: 12),
-              SoftButton(
-                label: '设备账号快速登录',
-                icon: Icons.devices_rounded,
-                expand: true,
-                onTap: _busy ? null : _deviceLogin,
+              const SizedBox(height: Spacing.md),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _deviceLogin,
+                icon: const Icon(Icons.devices_rounded),
+                label: const Text('设备账号快速登录'),
               ),
             ],
             if (_msg != null) ...<Widget>[
-              SizedBox(height: 18),
+              const SizedBox(height: Spacing.lg),
               Center(
-                child: Text(_msg!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 12.5, color: Brand.danger)),
+                child: Text(_msg!, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: scheme.error)),
               ),
             ],
           ],
-            ),
-          ],
-        )),
-      );
+        ),
+      ),
+    );
+  }
 }

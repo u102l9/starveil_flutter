@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -7,12 +8,9 @@ import '../core/network/api_paths.dart';
 import '../core/network/api_response.dart';
 import '../models/entities.dart';
 import '../shared/widgets.dart';
-import '../shared/ui/cinema.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'generic_page.dart';
-import '../shared/ui/kit.dart';
-import '../shared/ui/adaptive.dart';
 
 Future<Map<String, ApiEnvelope>> _load(QixingApi api) async {
   Future<ApiEnvelope> safe(Future<ApiEnvelope> f) async {
@@ -23,8 +21,6 @@ Future<Map<String, ApiEnvelope>> _load(QixingApi api) async {
     }
   }
 
-  // 七个数据源：五个首页装修运营位 + 真实榜单 + 片库全量。
-  // 最后一项解决「桌面端首页只有那几个影片」——运营位没配时也有整库内容。
   final r = await Future.wait(<Future<ApiEnvelope>>[
     safe(api.banner()),
     safe(api.category(<String, dynamic>{'need_vod': 1})),
@@ -45,7 +41,7 @@ Future<Map<String, ApiEnvelope>> _load(QixingApi api) async {
   };
 }
 
-Map<String, String> _labels = <String, String>{
+const Map<String, String> _labels = <String, String>{
   'banner': '轮播推荐',
   'category': '首页专区',
   'featured': '编辑精选',
@@ -69,44 +65,42 @@ List<VodItem> _itemsOf(String key, dynamic payload) {
 }
 
 class HomePage extends StatefulWidget {
-  HomePage({super.key});
+  const HomePage({super.key});
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  /// Tab 来回切不再自动重载，所以给一个显式刷新入口：
-  /// 下拉刷新时 +1，AsyncList 的 reloadKey 变化才会重新取数。
   int _refreshKey = 0;
 
   @override
   Widget build(BuildContext context) {
     final AppState state = context.watch<AppState>();
     final QixingApi? api = state.api;
-    context.watch<ThemeState>();
     return Scaffold(
-      appBar: BrandTopBar(
-        title: AppConfig.appName,
+      appBar: AppBar(
+        title: const Text(AppConfig.appName),
         actions: <Widget>[
-          BarIcon(
-              icon: Icons.search_rounded,
-              onTap: () => context.push('/search')),
-          BarIcon(
-              icon: Icons.refresh_rounded,
-              onTap: () => setState(() => _refreshKey++)),
-          BarIcon(
-              icon: Icons.info_outline_rounded,
-              onTap: () => context.push('/settings')),
+          IconButton(
+            icon: const Icon(Icons.search_rounded),
+            onPressed: () => context.push('/search'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () => setState(() => _refreshKey++),
+          ),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push('/settings'),
+          ),
         ],
       ),
-      body: AmbientBackdrop(child: api == null
-          ? ApiErrorView('未连接服务器')
+      body: api == null
+          ? const ErrorState('未连接服务器')
           : RefreshIndicator(
-              color: Brand.accent,
               onRefresh: () async {
                 setState(() => _refreshKey++);
-                // 让刷新圈转完；真正的请求由 reloadKey 触发。
                 await Future<void>.delayed(const Duration(milliseconds: 420));
               },
               child: AsyncList<Map<String, ApiEnvelope>>(
@@ -115,154 +109,185 @@ class _HomePageState extends State<HomePage> {
                 builder: (BuildContext c, Map<String, ApiEnvelope> data) =>
                     _HomeBody(data: data, origin: state.origin, state: state),
               ),
-            )),
+            ),
     );
   }
 }
 
 class _HomeBody extends StatelessWidget {
-  _HomeBody({required this.data, required this.origin, required this.state});
+  const _HomeBody({required this.data, required this.origin, required this.state});
   final Map<String, ApiEnvelope> data;
   final String origin;
   final AppState state;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (BuildContext c, BoxConstraints box) {
-          final bool wide = box.maxWidth >= 760;
-          final bool veryWide = box.maxWidth >= 1180;
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext c, BoxConstraints box) {
+        final bool wide = box.maxWidth >= 760;
 
-          // 收集所有真实海报，缓存给登录 / 关于 / 空状态当背景图
-          final List<String> pics = <String>[];
-          final Map<String, List<VodItem>> sections =
-              <String, List<VodItem>>{};
-          for (final String key in <String>[
-            'banner', 'category', 'featured', 'hot', 'guess', 'rank', 'library'
-          ]) {
-            final ApiEnvelope? env = data[key];
-            if (env == null) continue;
-            final List<VodItem> items = _itemsOf(key, env.payload);
-            if (items.isEmpty) continue;
-            sections[key] = items;
-            for (final VodItem v in items.take(6)) {
-              pics.add(resolveImage(v.pic, origin));
-            }
-          }
-          state.cachePosters(pics);
+        final Map<String, List<VodItem>> sections = <String, List<VodItem>>{};
+        for (final String key in const <String>[
+          'banner', 'category', 'featured', 'hot', 'guess', 'rank', 'library'
+        ]) {
+          final ApiEnvelope? env = data[key];
+          if (env == null) continue;
+          final List<VodItem> items = _itemsOf(key, env.payload);
+          if (items.isNotEmpty) sections[key] = items;
+        }
 
-          if (sections.isEmpty) {
-            return ListView(children: <Widget>[
-              SizedBox(height: 120),
-              EmptyState(
-                title: '首页还空着',
-                subtitle: '片库正在上架，稍后回来看看',
-              ),
-            ]);
-          }
+        if (sections.isEmpty) {
+          return const EmptyState(title: '首页还空着', subtitle: '片库正在上架，稍后回来看看');
+        }
 
-          // 主推用第一张真实海报
-          final VodItem heroVod =
-              sections['banner']?.first ?? sections.values.first.first;
-          final List<Widget> blocks = <Widget>[
-            const SizedBox(height: UiTokens.s4),
-            _Hero(
-              vod: heroVod,
-              origin: origin,
-              height: wide ? (veryWide ? 220 : 200) : 180,
-            ),
-            const SizedBox(height: UiTokens.s2),
-          ];
+        final VodItem heroVod = sections['banner']?.first ?? sections.values.first.first;
+        final List<Widget> blocks = <Widget>[
+          const SizedBox(height: Spacing.lg),
+          _Hero(vod: heroVod, origin: origin),
+          const SizedBox(height: Spacing.sm),
+        ];
 
-          for (final String key in sections.keys) {
-            final List<VodItem> items = sections[key]!;
-            // 不再 take(12)：桌面端能看到整条片单，横滑/箭头都能翻完
-            blocks.add(SectionHeader(
-              title: _labels[key] ?? key,
-              subtitle: '${items.length} 部',
-              action: '查看全部',
-              onMore: () => c.push('/generic',
-                  extra: GenericConfig(
-                      title: _labels[key] ?? key,
-                      path: ApiPaths.vodList,
-                      showFilters: true)),
-            ));
-            blocks.add(PosterRail(
-              items: items,
-              origin: origin,
-              cardWidth: wide ? 158 : 128,
-              height: wide ? 268 : 228,
-              showArrows: wide,
-              onTap: (VodItem v) => _open(c, v),
-            ));
-          }
+        for (final String key in sections.keys) {
+          final List<VodItem> items = sections[key]!;
+          blocks.add(SectionHeader(
+            title: _labels[key] ?? key,
+            subtitle: '${items.length} 部',
+            onMore: () => c.push('/generic',
+                extra: GenericConfig(
+                    title: _labels[key] ?? key,
+                    path: ApiPaths.vodList,
+                    showFilters: true)),
+          ));
+          blocks.add(PosterRail(
+            items: items,
+            origin: origin,
+            cardWidth: wide ? 150 : 124,
+            height: wide ? 250 : 220,
+            onTap: (VodItem v) {
+              if (v.id > 0) c.push('/detail/${v.id}');
+            },
+          ));
+        }
 
-          // 宽屏再补一屏整库网格：上下滚动之外也有足够内容密度
-          if (wide) {
-            final List<VodItem> lib = sections['library'] ??
-                sections.values.expand((List<VodItem> e) => e).toList();
-            if (lib.isNotEmpty) {
-              blocks.add(SectionHeader(
-                title: '片库一览',
-                subtitle: '按热度排序',
-                action: '全部分类',
-                onMore: () => c.push('/generic',
-                    extra: GenericConfig(
-                        title: '全部分类',
-                        path: ApiPaths.vodList,
-                        showFilters: true)),
-              ));
-              blocks.add(GridView.builder(
-                shrinkWrap: true,
-                physics: NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                    horizontal: UiTokens.s4),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: gridColumnsFor(box.maxWidth),
-                  childAspectRatio: 0.56,
-                  crossAxisSpacing: UiTokens.s3,
-                  mainAxisSpacing: UiTokens.s4,
-                ),
-                itemCount: lib.length.clamp(0, 24),
-                itemBuilder: (_, int i) => VodCard(
-                  vod: lib[i],
-                  origin: origin,
-                  index: i,
-                  onTap: () => _open(c, lib[i]),
-                ),
-              ));
-            }
-          }
-
-          return ContentWidth(
-            child: ListView(
-              key: const PageStorageKey<String>('home_feed'),
-              padding: const EdgeInsets.only(bottom: UiTokens.s10),
-              children: blocks,
-            ),
-          );
-        },
-      );
-
-  void _open(BuildContext context, VodItem v) {
-    if (v.id > 0) context.push('/detail/${v.id}');
+        return ListView(
+          key: const PageStorageKey<String>('home_feed'),
+          padding: const EdgeInsets.only(bottom: Spacing.xxl),
+          children: blocks,
+        );
+      },
+    );
   }
 }
 
-/// 顶部主推：整幅真实海报 + 压暗层 + 标题 + 播放入口。
+/// 首页主推：海报模糊铺底 + 清晰海报 + 标题 + 播放按钮。
 class _Hero extends StatelessWidget {
-  _Hero({required this.vod, required this.origin, this.height = 300});
+  const _Hero({required this.vod, required this.origin});
   final VodItem vod;
   final String origin;
-  final double height;
 
   @override
-  Widget build(BuildContext context) => HeroBanner(
-        vod: vod,
-        origin: origin,
-        height: height,
-        onTap: () {
-          if (vod.id > 0) context.push('/detail/${vod.id}');
-        },
-      );
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String url = resolveImage(vod.pic, origin);
+    final List<String> meta = <String>[
+      if (vod.year.isNotEmpty) vod.year,
+      if (vod.typeName.isNotEmpty) vod.typeName,
+      if (vod.area.isNotEmpty) vod.area,
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: SizedBox(
+          height: 200,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              if (url.isNotEmpty)
+                ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28, tileMode: TileMode.decal),
+                  child: Transform.scale(
+                    scale: 1.3,
+                    child: PosterImage(url: url, radius: 0),
+                  ),
+                )
+              else
+                ColoredBox(color: scheme.surfaceContainerHigh),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: <Color>[
+                      scheme.surface.withValues(alpha: 0.1),
+                      scheme.surface.withValues(alpha: 0.7),
+                      scheme.surface,
+                    ],
+                    stops: const <double>[0.0, 0.6, 1.0],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(Spacing.lg),
+                child: Row(
+                  children: <Widget>[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: AspectRatio(
+                        aspectRatio: 0.65,
+                        child: PosterImage(url: url),
+                      ),
+                    ),
+                    const SizedBox(width: Spacing.lg),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          Text(
+                            '今日推荐',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.primary),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            vod.name.isEmpty ? '未命名影片' : vod.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              height: 1.2,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          if (meta.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                meta.join('  ·  '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                              ),
+                            ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: () {
+                              if (vod.id > 0) context.push('/detail/${vod.id}');
+                            },
+                            icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                            label: const Text('立即播放'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
-

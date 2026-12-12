@@ -207,13 +207,13 @@ class _QixingAppState extends State<QixingApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    // 外观变化重建整个 MaterialApp：Brand 静态色板与 ThemeData 同步换掉，
-    // 所有页面（含 shell 里缓存的子页）都会重新取色。
-    context.watch<ThemeState>();
+    // 外观变化重建整个 MaterialApp。
+    final ThemeState theme = context.watch<ThemeState>();
+    final Brightness b = effectiveBrightness(theme.mode, theme.platform);
     return MaterialApp.router(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
-      theme: buildBrandTheme(),
+      theme: buildAppTheme(b),
       routerConfig: _router,
       // 桌面端没有物理返回键：Escape 一律回上一页。
       // 用 GoRouter 自己的 pop，根路由时静默忽略，不会误退出 App。

@@ -1,31 +1,23 @@
-import 'dart:ui' show ImageFilter;
-import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
 import '../models/entities.dart';
 import '../theme.dart';
-import 'ui/kit.dart';
-import 'ui/adaptive.dart';
 
 /// 相对图片地址按内置 origin 补全。
-/// origin 只参与图片拼接，绝不会作为文字显示到界面上。
 String resolveImage(String pic, String origin) {
   if (pic.isEmpty) return '';
   var p = pic;
   if (p.startsWith('mac:')) p = p.substring(4);
-  if (p.startsWith('http://') ||
-      p.startsWith('https://') ||
-      p.startsWith('//')) {
+  if (p.startsWith('http://') || p.startsWith('https://') || p.startsWith('//')) {
     return p.startsWith('//') ? 'https:$p' : p;
   }
   return '$origin/${p.replaceFirst(RegExp(r'^/+'), '')}';
 }
 
-/// 错误文案脱敏：Dio / Socket 异常里常带完整请求 URL，
-/// 独立版不允许把接口地址回显给用户，统一换成友好提示。
+/// 错误文案脱敏。
 String friendlyError(Object? e) {
   final s = '$e';
-  List<String> leaky = <String>[
+  const List<String> leaky = <String>[
     'http://', 'https://', 'DioException', 'SocketException',
     'Connection', 'ys.qist', 'icciu_api', 'api.php',
   ];
@@ -43,53 +35,30 @@ int gridColumnsFor(double width) {
   return 3;
 }
 
-/// 品牌标识：暖金圆角块 + 播放三角 + 一颗小星。
-class BrandMark extends StatelessWidget {
-  BrandMark({super.key, this.size = 64, this.glow = true});
-  final double size;
-  final bool glow;
+/// 海报占位。
+class PosterPlaceholder extends StatelessWidget {
+  const PosterPlaceholder({super.key, this.radius = 12});
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: Brand.accent,
-        borderRadius: BorderRadius.circular(size * 0.20),
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: ColoredBox(
+        color: scheme.surfaceContainerHigh,
+        child: Icon(Icons.movie_outlined, size: 28, color: scheme.outline),
       ),
-      alignment: Alignment.center,
-      child: Text('旗',
-          style: TextStyle(
-              fontSize: size * 0.46,
-              fontWeight: FontWeight.w700,
-              color: Brand.onAccent)),
     );
   }
 }
 
-class PosterPlaceholder extends StatelessWidget {
-  PosterPlaceholder({super.key, this.radius = 10});
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: ColoredBox(
-          color: Brand.surfaceHigh,
-          child: Center(
-            child: Icon(Icons.movie_outlined,
-                size: 26, color: Brand.faint),
-          ),
-        ),
-      );
-}
-
+/// 海报图（圆角 + 缓存 + 占位）。
 class PosterImage extends StatelessWidget {
-  PosterImage({
+  const PosterImage({
     super.key,
     required this.url,
-    this.radius = 14,
+    this.radius = 12,
     this.fit = BoxFit.cover,
   });
   final String url;
@@ -104,8 +73,6 @@ class PosterImage extends StatelessWidget {
       child: CachedNetworkImage(
         imageUrl: url,
         fit: fit,
-        fadeInDuration: UiTokens.normal,
-        fadeOutDuration: UiTokens.fast,
         placeholder: (_, __) => PosterPlaceholder(radius: radius),
         errorWidget: (_, __, ___) => PosterPlaceholder(radius: radius),
       ),
@@ -113,419 +80,231 @@ class PosterImage extends StatelessWidget {
   }
 }
 
-class TagChip extends StatelessWidget {
-  TagChip(this.label, {super.key, this.gold = false, this.icon});
-  final String label;
-  final bool gold;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final Color fg = gold ? Brand.onPrimaryContainer : Brand.onSurfaceVariant;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: gold ? Brand.primaryContainer : Brand.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(UiTokens.rXs),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-        if (icon != null) ...<Widget>[
-          Icon(icon, size: 11, color: fg),
-          const SizedBox(width: 4),
-        ],
-        Text(label,
-            maxLines: 1,
-            style: TextStyle(
-                fontSize: UiTokens.t11,
-                fontWeight: FontWeight.w600,
-                color: fg)),
-      ]),
-    );
-  }
-}
-
-class VodCard extends StatefulWidget {
-  VodCard({
+/// 海报卡片：圆角海报 + 标题 + 副标题，标准 MD3 卡片。
+class PosterCard extends StatelessWidget {
+  const PosterCard({
     super.key,
     required this.vod,
     required this.origin,
     this.onTap,
-    this.index = 0,
+    this.width,
   });
   final VodItem vod;
   final String origin;
   final VoidCallback? onTap;
-  final int index;
-
-  @override
-  State<VodCard> createState() => _VodCardState();
-}
-
-class _VodCardState extends State<VodCard> {
-  bool _hover = false;
+  final double? width;
 
   @override
   Widget build(BuildContext context) {
-    final String url = resolveImage(widget.vod.pic, widget.origin);
-    final String note = widget.vod.remarks.isNotEmpty
-        ? widget.vod.remarks
-        : widget.vod.year;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: PressScale(
-        onTap: widget.onTap,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(UiTokens.rMd),
-          child: AnimatedContainer(
-            duration: UiTokens.fast,
-            curve: UiTokens.ease,
-            color: _hover
-                ? Brand.surfaceContainer
-                : Brand.surfaceContainerLow,
-            child: LayoutBuilder(
-              builder: (BuildContext c, BoxConstraints cs) {
-                final bool bounded = cs.maxHeight.isFinite;
-                final Widget poster = Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    PosterImage(url: url, radius: 0),
-                    Positioned(
-                      top: 7,
-                      right: 7,
-                      child: _MiniScore(score: widget.vod.score),
-                    ),
-                  ],
-                );
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize:
-                      bounded ? MainAxisSize.max : MainAxisSize.min,
-                  children: <Widget>[
-                    if (bounded)
-                      Expanded(child: poster)
-                    else
-                      AspectRatio(aspectRatio: 0.65, child: poster),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                          UiTokens.s3, UiTokens.s2, UiTokens.s3, UiTokens.s3),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Text(
-                            widget.vod.name.isEmpty
-                                ? '未命名影片'
-                                : widget.vod.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: UiTokens.t13,
-                                fontWeight: FontWeight.w600,
-                                color: Brand.text),
-                          ),
-                          if (note.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 3),
-                              child: Text(
-                                note,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: UiTokens.t11,
-                                    color: Brand.onSurfaceVariant),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 海报右上角评分角标（轻量版，避免 widgets ↔ cinema 循环 import）。
-class _MiniScore extends StatelessWidget {
-  _MiniScore({required this.score});
-  final String score;
-
-  @override
-  Widget build(BuildContext context) {
-    final String s = score.trim();
-    if (s.isEmpty) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: Brand.primaryContainer,
-        borderRadius: BorderRadius.circular(UiTokens.rXs),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-        Icon(Icons.star_rounded, size: 10, color: Brand.accent),
-        const SizedBox(width: 3),
-        Text(s,
-            style: TextStyle(
-                fontSize: UiTokens.t11,
-                fontWeight: FontWeight.w700,
-                color: Brand.onPrimaryContainer)),
-      ]),
-    );
-  }
-}
-
-class VodGrid extends StatelessWidget {
-  VodGrid({
-    super.key,
-    required this.items,
-    required this.origin,
-    this.onTap,
-    this.shrinkWrap = true,
-    this.padding = const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-  });
-  final List<VodItem> items;
-  final String origin;
-  final void Function(VodItem)? onTap;
-  final bool shrinkWrap;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (BuildContext c, BoxConstraints box) {
-          final int cols = gridColumnsFor(box.maxWidth);
-          final double gap = Adaptive.gutter(box.maxWidth) * 0.5;
-          return GridView.builder(
-            key: const PageStorageKey<String>('vod_grid'),
-            padding: padding,
-            shrinkWrap: shrinkWrap,
-            physics: shrinkWrap
-                ? const NeverScrollableScrollPhysics()
-                : null,
-            itemCount: items.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cols,
-              crossAxisSpacing: gap,
-              mainAxisSpacing: gap,
-              childAspectRatio: 0.56,
-            ),
-            itemBuilder: (BuildContext c, int i) => VodCard(
-              vod: items[i],
-              origin: origin,
-              index: i,
-              onTap: onTap == null ? null : () => onTap!(items[i]),
-            ),
-          );
-        },
-      );
-}
-
-class SectionHeader extends StatelessWidget {
-  SectionHeader({
-    super.key,
-    required this.title,
-    this.subtitle,
-    this.action,
-    this.onMore,
-  });
-  final String title;
-  final String? subtitle;
-  final String? action;
-  final VoidCallback? onMore;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(
-            UiTokens.s4, UiTokens.s6, UiTokens.s4, UiTokens.s2),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String url = resolveImage(vod.pic, origin);
+    final String note = vod.remarks.isNotEmpty ? vod.remarks : vod.year;
+    return SizedBox(
+      width: width,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+            AspectRatio(
+              aspectRatio: 0.65,
+              child: Stack(
+                fit: StackFit.expand,
                 children: <Widget>[
-                  Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: UiTokens.t14,
-                          fontWeight: FontWeight.w700,
-                          color: Brand.accent)),
-                  if (subtitle != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Text(subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: UiTokens.t11,
-                              color: Brand.onSurfaceVariant)),
+                  PosterImage(url: url),
+                  if (vod.score.trim().isNotEmpty)
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: _ScoreBadge(score: vod.score, scheme: scheme),
                     ),
                 ],
               ),
             ),
-            if (onMore != null)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onMore,
-                child: Row(children: <Widget>[
-                  Text(action ?? '查看全部',
-                      style: TextStyle(
-                          fontSize: UiTokens.t12,
-                          fontWeight: FontWeight.w600,
-                          color: Brand.onSurfaceVariant)),
-                  const SizedBox(width: 2),
-                  Icon(Icons.chevron_right_rounded,
-                      size: 16, color: Brand.onSurfaceVariant),
-                ]),
+            const SizedBox(height: 8),
+            Text(
+              vod.name.isEmpty ? '未命名影片' : vod.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+                color: scheme.onSurface,
+              ),
+            ),
+            if (note.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  note,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                ),
               ),
           ],
         ),
-      );
-}
-
-class SoftCard extends StatelessWidget {
-  SoftCard({
-    super.key,
-    required this.child,
-    this.padding = const EdgeInsets.all(UiTokens.s4),
-  });
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) => GlassPanel(
-        radius: UiTokens.rLg,
-        padding: padding,
-        child: child,
-      );
-}
-
-class GoldButton extends StatelessWidget {
-  GoldButton({
-    super.key,
-    required this.label,
-    this.icon,
-    this.onTap,
-    this.expand = true,
-  });
-  final String label;
-  final IconData? icon;
-  final VoidCallback? onTap;
-  final bool expand;
-
-  @override
-  Widget build(BuildContext context) {
-    final bool enabled = onTap != null;
-    final Widget face = Container(
-      width: expand ? double.infinity : null,
-      padding: const EdgeInsets.symmetric(
-          horizontal: UiTokens.s5, vertical: UiTokens.s3 + 2),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(UiTokens.rMd),
-        color: Brand.accent,
       ),
-      child: Row(
-        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          if (icon != null) ...<Widget>[
-            Icon(icon, size: 17, color: Brand.onAccent),
-            const SizedBox(width: UiTokens.s2),
-          ],
-          Text(label,
-              style: TextStyle(
-                  fontSize: UiTokens.t14,
-                  fontWeight: FontWeight.w600,
-                  color: Brand.onAccent)),
-        ],
-      ),
-    );
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: PressScale(onTap: onTap, child: face),
     );
   }
 }
 
-class LoadingView extends StatelessWidget {
-  LoadingView({super.key, this.label = '正在加载…'});
-  final String label;
+class _ScoreBadge extends StatelessWidget {
+  const _ScoreBadge({required this.score, required this.scheme});
+  final String score;
+  final ColorScheme scheme;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            SizedBox(
-              width: 26,
-              height: 26,
-              child: CircularProgressIndicator(
-                  strokeWidth: 2.2, color: Brand.accent),
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.star_rounded, size: 11, color: scheme.onPrimaryContainer),
+          const SizedBox(width: 3),
+          Text(
+            score,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: scheme.onPrimaryContainer,
             ),
-            const SizedBox(height: UiTokens.s4),
-            Text(label,
-                style: TextStyle(
-                    fontSize: UiTokens.t12, color: Brand.faint)),
-            const SizedBox(height: UiTokens.s5),
-            const SoftSkeleton(width: 180, height: 8),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
+  }
 }
 
+/// 横向片单。
+class PosterRail extends StatelessWidget {
+  const PosterRail({
+    super.key,
+    required this.items,
+    required this.origin,
+    required this.onTap,
+    this.cardWidth = 128,
+    this.height = 210,
+  });
+  final List<VodItem> items;
+  final String origin;
+  final void Function(VodItem) onTap;
+  final double cardWidth;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: Spacing.md),
+        itemBuilder: (_, int i) => PosterCard(
+          vod: items[i],
+          origin: origin,
+          width: cardWidth,
+          onTap: items[i].id > 0 ? () => onTap(items[i]) : null,
+        ),
+      ),
+    );
+  }
+}
+
+/// 分区标题。
+class SectionHeader extends StatelessWidget {
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.onMore,
+  });
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Spacing.lg, Spacing.xl, Spacing.lg, Spacing.sm),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                if (subtitle != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      subtitle!,
+                      style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (onMore != null)
+            TextButton(onPressed: onMore, child: const Text('查看全部')),
+        ],
+      ),
+    );
+  }
+}
+
+/// 空态。
 class EmptyState extends StatelessWidget {
-  EmptyState({
+  const EmptyState({
     super.key,
     required this.title,
     this.subtitle,
     this.icon = Icons.movie_filter_outlined,
-    this.imageUrl = '',
-    this.origin = '',
   });
   final String title;
   final String? subtitle;
   final IconData icon;
-  final String imageUrl;
-  final String origin;
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(UiTokens.s8),
+        padding: const EdgeInsets.all(Spacing.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: Brand.secondaryContainer,
-                borderRadius: BorderRadius.circular(UiTokens.rXl),
-              ),
-              child: Icon(icon,
-                  size: 34, color: Brand.onSecondaryContainer),
+            Icon(icon, size: 56, color: scheme.outline),
+            const SizedBox(height: Spacing.lg),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: scheme.onSurface),
             ),
-            const SizedBox(height: UiTokens.s5),
-            Text(title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: UiTokens.t17,
-                    fontWeight: FontWeight.w700,
-                    color: Brand.text)),
             if (subtitle != null)
               Padding(
-                padding: const EdgeInsets.only(top: 7),
-                child: Text(subtitle!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: UiTokens.t12,
-                        color: Brand.onSurfaceVariant)),
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  subtitle!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                ),
               ),
           ],
         ),
@@ -534,45 +313,40 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-class ApiErrorView extends StatelessWidget {
-  ApiErrorView(this.message, {super.key, this.onRetry});
-  final String message;
+/// 错误态。
+class ErrorState extends StatelessWidget {
+  const ErrorState(this.message, {super.key, this.onRetry});
+  final Object? message;
   final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(UiTokens.s8),
+        padding: const EdgeInsets.all(Spacing.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: Brand.secondaryContainer,
-                borderRadius: BorderRadius.circular(UiTokens.rXl),
-              ),
-              child: Icon(Icons.wifi_off_rounded,
-                  size: 34, color: Brand.onSecondaryContainer),
+            Icon(Icons.wifi_off_rounded, size: 56, color: scheme.outline),
+            const SizedBox(height: Spacing.lg),
+            Text(
+              friendlyError(message),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface),
             ),
-            const SizedBox(height: UiTokens.s5),
-            Text(friendlyError(message),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: UiTokens.t17,
-                    fontWeight: FontWeight.w700,
-                    color: Brand.text)),
-            const SizedBox(height: 7),
-            Text('检查一下网络，稍后再试',
-                style: TextStyle(
-                    fontSize: UiTokens.t12,
-                    color: Brand.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            Text(
+              '检查一下网络，稍后再试',
+              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+            ),
             if (onRetry != null) ...<Widget>[
-              const SizedBox(height: UiTokens.s5),
-              SoftButton(
-                  label: '重新加载', icon: Icons.refresh_rounded, onTap: onRetry),
+              const SizedBox(height: Spacing.lg),
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('重新加载'),
+              ),
             ],
           ],
         ),
@@ -581,8 +355,18 @@ class ApiErrorView extends StatelessWidget {
   }
 }
 
+/// 加载态。
+class LoadingState extends StatelessWidget {
+  const LoadingState({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return const Center(child: CircularProgressIndicator());
+  }
+}
+
+/// 异步列表容器。
 class AsyncList<T> extends StatefulWidget {
-  AsyncList({
+  const AsyncList({
     super.key,
     required this.loader,
     required this.builder,
@@ -608,7 +392,6 @@ class _AsyncListState<T> extends State<AsyncList<T>> {
   @override
   void didUpdateWidget(covariant AsyncList<T> old) {
     super.didUpdateWidget(old);
-    // 只认显式 token，绝不因为父页面 rebuild 换了 Future 对象就重载。
     if (widget.reloadKey != null && old.reloadKey != widget.reloadKey) {
       _future = widget.loader();
     }
@@ -617,175 +400,293 @@ class _AsyncListState<T> extends State<AsyncList<T>> {
   void _retry() => setState(() => _future = widget.loader());
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<T>(
-        future: _future,
-        builder: (BuildContext c, AsyncSnapshot<T> s) {
-          if (s.connectionState != ConnectionState.done) {
-            return LoadingView();
-          }
-          if (s.hasError) {
-            return ApiErrorView(friendlyError(s.error), onRetry: _retry);
-          }
-          if (!s.hasData) {
-            return EmptyState(title: '这里还空着', subtitle: '稍后再来看看吧');
-          }
-          return widget.builder(c, s.data as T);
+  Widget build(BuildContext context) {
+    return FutureBuilder<T>(
+      future: _future,
+      builder: (BuildContext c, AsyncSnapshot<T> s) {
+        if (s.connectionState != ConnectionState.done) {
+          return const LoadingState();
+        }
+        if (s.hasError) {
+          return ErrorState(s.error, onRetry: _retry);
+        }
+        if (!s.hasData) {
+          return const EmptyState(title: '这里还空着', subtitle: '稍后再来看看吧');
+        }
+        return widget.builder(c, s.data as T);
+      },
+    );
+  }
+}
+
+/// 品牌标识。
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key, this.size = 64});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        borderRadius: BorderRadius.circular(size * 0.22),
+      ),
+      child: Icon(Icons.play_arrow_rounded, size: size * 0.5, color: scheme.onPrimary),
+    );
+  }
+}
+
+/// 海报卡片别名（兼容旧页面）。
+class VodCard extends StatelessWidget {
+  const VodCard({
+    super.key,
+    required this.vod,
+    required this.origin,
+    this.onTap,
+    this.index = 0,
+  });
+  final VodItem vod;
+  final String origin;
+  final VoidCallback? onTap;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => PosterCard(vod: vod, origin: origin, onTap: onTap);
+}
+
+/// 海报网格。
+class VodGrid extends StatelessWidget {
+  const VodGrid({
+    super.key,
+    required this.items,
+    required this.origin,
+    this.onTap,
+    this.shrinkWrap = true,
+    this.padding = const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+  });
+  final List<VodItem> items;
+  final String origin;
+  final void Function(VodItem)? onTap;
+  final bool shrinkWrap;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (BuildContext c, BoxConstraints box) {
+          final int cols = gridColumnsFor(box.maxWidth);
+          return GridView.builder(
+            padding: padding,
+            shrinkWrap: shrinkWrap,
+            physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+            itemCount: items.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 16,
+              childAspectRatio: 0.56,
+            ),
+            itemBuilder: (BuildContext c, int i) => PosterCard(
+              vod: items[i],
+              origin: origin,
+              onTap: onTap == null ? null : () => onTap!(items[i]),
+            ),
+          );
         },
       );
 }
 
-/// 自定义顶栏：不用 Material AppBar 的模板感。
-/// 左侧品牌小标，中间标题，右侧操作区；底部一条极细分隔线。
-class BrandTopBar extends StatelessWidget implements PreferredSizeWidget {
-  BrandTopBar({
-    super.key,
-    required this.title,
-    this.subtitle,
-    this.actions = const <Widget>[],
-    this.showBack = false,
-    this.onBack,
-    this.leading,
-  });
-
-  final String title;
-  final String? subtitle;
-  final List<Widget> actions;
-  final bool showBack;
-  final VoidCallback? onBack;
-  final Widget? leading;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(72);
+/// 信息标签。
+class InfoPill extends StatelessWidget {
+  const InfoPill(this.text, {super.key, this.gold = false});
+  final String text;
+  final bool gold;
 
   @override
   Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: g.blurSigma, sigmaY: g.blurSigma),
-        child: Container(
-          height: preferredSize.height,
-          decoration: BoxDecoration(
-            color: Brand.surface.withOpacity(0.94),
-            border: Border(bottom: BorderSide(color: g.border, width: 0.8)),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: UiTokens.s4),
-          child: SafeArea(
-            bottom: false,
-            child: Row(
-              children: <Widget>[
-                if (showBack)
-                  _RoundIcon(
-                    icon: Icons.arrow_back_ios_new_rounded,
-                    onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                  )
-                else if (leading != null)
-                  leading!
-                else
-                  const SizedBox(width: 2),
-                const SizedBox(width: UiTokens.s3),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: UiTokens.t26,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                              color: Brand.text)),
-                      if (subtitle != null)
-                        Text(subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: UiTokens.t12,
-                                color: Brand.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                for (final Widget a in actions) ...<Widget>[
-                  const SizedBox(width: UiTokens.s2),
-                  a,
-                ],
-              ],
-            ),
-          ),
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: gold ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          color: gold ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
         ),
       ),
     );
   }
 }
 
-class _RoundIcon extends StatelessWidget {
-  _RoundIcon({required this.icon, this.onTap});
-  final IconData icon;
-  final VoidCallback? onTap;
+/// 标签。
+class TagChip extends StatelessWidget {
+  const TagChip(this.label, {super.key, this.gold = false});
+  final String label;
+  final bool gold;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(icon, size: 21, color: Brand.onSurfaceVariant),
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: gold ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: gold ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
         ),
+      ),
+    );
+  }
+}
+
+/// 加载态。
+class LoadingView extends StatelessWidget {
+  const LoadingView({super.key, this.label = '正在加载…'});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.2)),
+          const SizedBox(height: Spacing.lg),
+          Text(label, style: TextStyle(fontSize: 12, color: scheme.outline)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 错误态（兼容旧名）。
+class ApiErrorView extends StatelessWidget {
+  const ApiErrorView(this.message, {super.key, this.onRetry});
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => ErrorState(message, onRetry: onRetry);
+}
+
+/// 空态（兼容 cinema 旧名）。
+class EmptyStateView extends StatelessWidget {
+  const EmptyStateView({
+    super.key,
+    required this.title,
+    this.hint,
+    this.icon = Icons.movie_filter_outlined,
+    this.actionLabel,
+    this.onAction,
+    this.compact = false,
+  });
+  final String title;
+  final String? hint;
+  final IconData icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(icon, size: compact ? 40 : 56, color: scheme.outline),
+          const SizedBox(height: Spacing.lg),
+          Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: compact ? 14 : 16, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(hint!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+            ),
+          if (actionLabel != null && onAction != null)
+            Padding(
+              padding: const EdgeInsets.only(top: Spacing.lg),
+              child: OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 顶栏。
+class BrandTopBar extends StatelessWidget implements PreferredSizeWidget {
+  const BrandTopBar({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const <Widget>[],
+    this.showBack = false,
+    this.onBack,
+  });
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+  final bool showBack;
+  final VoidCallback? onBack;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(64);
+
+  @override
+  Widget build(BuildContext context) => AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(title),
+            if (subtitle != null)
+              Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+        actions: actions,
+        leading: showBack ? BackButton(onPressed: onBack) : null,
       );
 }
 
+/// 图标按钮。
 class BarIcon extends StatelessWidget {
-  BarIcon({super.key, required this.icon, this.onTap, this.badge = false});
+  const BarIcon({super.key, required this.icon, this.onTap, this.badge = false});
   final IconData icon;
   final VoidCallback? onTap;
   final bool badge;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Stack(
-            alignment: Alignment.center,
-            children: <Widget>[
-              Icon(icon, size: 21, color: Brand.onSurfaceVariant),
-            if (badge)
-              Positioned(
-                right: 7,
-                top: 6,
-                child: Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: Brand.danger,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => IconButton(
+        icon: badge
+            ? Badge(child: Icon(icon))
+            : Icon(icon),
+        onPressed: onTap,
       );
 }
 
 class BrandTabItem {
-  BrandTabItem({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-  });
+  const BrandTabItem({required this.icon, required this.activeIcon, required this.label});
   final IconData icon;
   final IconData activeIcon;
   final String label;
 }
 
+/// 底部导航。
 class GlassBottomNav extends StatelessWidget {
-  GlassBottomNav({
+  const GlassBottomNav({
     super.key,
     required this.index,
     required this.items,
@@ -796,109 +697,48 @@ class GlassBottomNav extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final QxGlass g = context.qx;
-    return Container(
-      decoration: BoxDecoration(
-        color: Brand.surfaceContainer,
-        border: Border(top: BorderSide(color: g.border, width: 0.8)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 72,
-          child: Row(
-            children: <Widget>[
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onTap(i),
-                    child: _NavCell(item: items[i], active: i == index),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavCell extends StatelessWidget {
-  _NavCell({required this.item, required this.active});
-  final BrandTabItem item;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        AnimatedContainer(
-          duration: UiTokens.fast,
-          curve: UiTokens.ease,
-          width: 64,
-          height: 32,
-          decoration: BoxDecoration(
-            color: active ? Brand.secondaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(UiTokens.rPill),
-          ),
-          child: Icon(
-            active ? item.activeIcon : item.icon,
-            size: 20,
-            color: active
-                ? Brand.onSecondaryContainer
-                : Brand.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(item.label,
-            style: TextStyle(
-              fontSize: UiTokens.t11,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? Brand.text : Brand.onSurfaceVariant,
-            )),
-      ],
-    );
-  }
-}
-
-class InfoPill extends StatelessWidget {
-  InfoPill(this.text, {super.key, this.gold = false, this.icon});
-  final String text;
-  final bool gold;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final Color fg =
-        gold ? Brand.onPrimaryContainer : Brand.onSurfaceVariant;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: UiTokens.s3, vertical: 6),
-      decoration: BoxDecoration(
-        color: gold ? Brand.primaryContainer : Brand.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(UiTokens.rXs),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-        if (icon != null) ...<Widget>[
-          Icon(icon, size: 12, color: fg),
-          const SizedBox(width: 5),
+  Widget build(BuildContext context) => NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: onTap,
+        destinations: <NavigationDestination>[
+          for (final BrandTabItem item in items)
+            NavigationDestination(
+              icon: Icon(item.icon),
+              selectedIcon: Icon(item.activeIcon),
+              label: item.label,
+            ),
         ],
-        Text(text,
-            maxLines: 1,
-            style: TextStyle(
-                fontSize: UiTokens.t11,
-                fontWeight: FontWeight.w500,
-                color: fg)),
-      ]),
-    );
-  }
+      );
 }
 
+/// 主按钮。
+class GoldButton extends StatelessWidget {
+  const GoldButton({
+    super.key,
+    required this.label,
+    this.icon,
+    this.onTap,
+    this.expand = true,
+  });
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: expand ? double.infinity : null,
+        child: FilledButton.icon(
+          onPressed: onTap,
+          icon: icon != null ? Icon(icon) : const SizedBox.shrink(),
+          label: Text(label),
+        ),
+      );
+}
+
+/// 次按钮。
 class SoftButton extends StatelessWidget {
-  SoftButton({
+  const SoftButton({
     super.key,
     required this.label,
     this.icon,
@@ -911,37 +751,76 @@ class SoftButton extends StatelessWidget {
   final bool expand;
 
   @override
-  Widget build(BuildContext context) => PressScale(
-        onTap: onTap,
-        child: Container(
+  Widget build(BuildContext context) => SizedBox(
         width: expand ? double.infinity : null,
-        padding: const EdgeInsets.symmetric(
-            horizontal: UiTokens.s5, vertical: UiTokens.s3 + 2),
-        decoration: BoxDecoration(
-          color: Brand.secondaryContainer,
-          borderRadius: BorderRadius.circular(UiTokens.rMd),
+        child: OutlinedButton.icon(
+          onPressed: onTap,
+          icon: icon != null ? Icon(icon) : const SizedBox.shrink(),
+          label: Text(label),
         ),
-        child: Row(
-          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            if (icon != null) ...<Widget>[
-              Icon(icon, size: 16, color: Brand.onSecondaryContainer),
-              const SizedBox(width: UiTokens.s2),
-            ],
-            Text(label,
-                style: TextStyle(
-                    fontSize: UiTokens.t13,
-                    fontWeight: FontWeight.w600,
-                    color: Brand.onSecondaryContainer)),
-          ],
-        ),
-      ),
-    );
+      );
 }
 
+/// 卡片。
+class SoftCard extends StatelessWidget {
+  const SoftCard({super.key, required this.child, this.padding = const EdgeInsets.all(Spacing.lg)});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Card(child: Padding(padding: padding, child: child));
+}
+
+/// 海报背景头。
+class PosterBackdrop extends StatelessWidget {
+  const PosterBackdrop({
+    super.key,
+    required this.url,
+    required this.child,
+    this.height = 320,
+    this.darken = 0.42,
+  });
+  final String url;
+  final Widget child;
+  final double height;
+  final double darken;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          if (url.isNotEmpty)
+            PosterImage(url: url, radius: 0)
+          else
+            ColoredBox(color: scheme.surfaceContainerHigh),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: <Color>[
+                  scheme.surface.withValues(alpha: darken * 0.4),
+                  scheme.surface.withValues(alpha: darken),
+                  scheme.surface,
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const <double>[0.0, 0.5, 1.0],
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// 入场动画。
 class FadeSlideIn extends StatefulWidget {
-  FadeSlideIn({super.key, required this.child, this.delay = 0, this.offset = 12});
+  const FadeSlideIn({super.key, required this.child, this.delay = 0, this.offset = 12});
   final Widget child;
   final int delay;
   final double offset;
@@ -950,11 +829,10 @@ class FadeSlideIn extends StatefulWidget {
   State<FadeSlideIn> createState() => _FadeSlideInState();
 }
 
-class _FadeSlideInState extends State<FadeSlideIn>
-    with SingleTickerProviderStateMixin {
+class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: Duration(milliseconds: 340),
+    duration: const Duration(milliseconds: 340),
   );
 
   @override
@@ -985,9 +863,9 @@ class _FadeSlideInState extends State<FadeSlideIn>
       );
 }
 
-/// 按压反馈：按下去缩 0.975，松开回弹。所有可点卡片/按钮共用。
+/// 按压缩放反馈。
 class PressScale extends StatefulWidget {
-  PressScale({super.key, required this.child, this.onTap});
+  const PressScale({super.key, required this.child, this.onTap});
   final Widget child;
   final VoidCallback? onTap;
 
@@ -999,228 +877,17 @@ class _PressScaleState extends State<PressScale> {
   bool _down = false;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTapDown: widget.onTap == null
-            ? null
-            : (_) => setState(() => _down = true),
-        onTapUp: widget.onTap == null
-            ? null
-            : (_) => setState(() => _down = false),
-        onTapCancel:
-            widget.onTap == null ? null : () => setState(() => _down = false),
-        onTap: widget.onTap,
-        child: AnimatedScale(
-          duration: UiTokens.fast,
-          curve: UiTokens.ease,
-          scale: (_down && widget.onTap != null) ? 0.975 : 1.0,
-          child: widget.child,
-        ),
-      );
-}
-
-/// 横向片单：手机端手指滑动，桌面端支持鼠标滚轮横向滚动、拖拽与左右箭头。
-///
-/// 桌面端「只能上下滑」的根因是横滑 ListView 默认不消费鼠标滚轮的纵向 delta；
-/// 这里把 PointerScrollEvent 的 scrollDelta.dy 映射成横向位移，并且给箭头按钮
-/// 做 animateTo，宽屏下不会再只有首屏那几部片。
-class PosterRail extends StatefulWidget {
-  PosterRail({
-    super.key,
-    required this.items,
-    required this.origin,
-    required this.onTap,
-    this.cardWidth = 132,
-    this.height = 232,
-    this.showArrows = false,
-  });
-  final List<VodItem> items;
-  final String origin;
-  final void Function(VodItem) onTap;
-  final double cardWidth;
-  final double height;
-  final bool showArrows;
-
-  @override
-  State<PosterRail> createState() => _PosterRailState();
-}
-
-class _PosterRailState extends State<PosterRail> {
-  final ScrollController _c = ScrollController();
-  bool _canLeft = false;
-  bool _canRight = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _c.addListener(_sync);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
-  }
-
-  void _sync() {
-    if (!_c.hasClients || !mounted) return;
-    final bool l = _c.offset > 8;
-    final bool r = _c.offset < _c.position.maxScrollExtent - 8;
-    if (l != _canLeft || r != _canRight) {
-      setState(() {
-        _canLeft = l;
-        _canRight = r;
-      });
-    }
-  }
-
-  void _step(bool right) {
-    if (!_c.hasClients) return;
-    final double target = (_c.offset +
-            (right ? 1 : -1) * widget.cardWidth * 3.2)
-        .clamp(0.0, _c.position.maxScrollExtent);
-    _c.animateTo(target,
-        duration: Duration(milliseconds: 320), curve: Curves.easeOutCubic);
-  }
-
-  @override
-  void dispose() {
-    _c.removeListener(_sync);
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: widget.height,
-        child: Stack(
-          children: <Widget>[
-            // 鼠标滚轮 → 横向滚动（桌面端关键）
-            Listener(
-              onPointerSignal: (PointerSignalEvent e) {
-                if (e is PointerScrollEvent && _c.hasClients) {
-                  final double dy = e.scrollDelta.dy;
-                  final double dx = e.scrollDelta.dx;
-                  final double delta = dx.abs() > dy.abs() ? dx : dy;
-                  _c.jumpTo((_c.offset + delta)
-                      .clamp(0.0, _c.position.maxScrollExtent));
-                }
-              },
-              child: ScrollConfiguration(
-                // 允许鼠标拖拽横滑
-                behavior: ScrollConfiguration.of(context).copyWith(
-                  dragDevices: <PointerDeviceKind>{
-                    PointerDeviceKind.touch,
-                    PointerDeviceKind.mouse,
-                    PointerDeviceKind.stylus,
-                  },
-                ),
-                child: ListView.separated(
-                  controller: _c,
-                  scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.symmetric(horizontal: 18),
-                  itemCount: widget.items.length,
-                  separatorBuilder: (_, __) => SizedBox(width: 12),
-                  itemBuilder: (_, int i) => SizedBox(
-                    width: widget.cardWidth,
-                    child: VodCard(
-                      vod: widget.items[i],
-                      origin: widget.origin,
-                      index: i,
-                      onTap: widget.items[i].id > 0
-                          ? () => widget.onTap(widget.items[i])
-                          : null,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            if (widget.showArrows && _canLeft)
-              Positioned(
-                left: 4,
-                top: 0,
-                bottom: 32,
-                child: _RailArrow(
-                    icon: Icons.chevron_left_rounded, onTap: () => _step(false)),
-              ),
-            if (widget.showArrows && _canRight)
-              Positioned(
-                right: 4,
-                top: 0,
-                bottom: 32,
-                child: _RailArrow(
-                    icon: Icons.chevron_right_rounded, onTap: () => _step(true)),
-              ),
-          ],
-        ),
-      );
-}
-
-class _RailArrow extends StatelessWidget {
-  _RailArrow({required this.icon, required this.onTap});
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: Brand.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(UiTokens.rSm),
-            ),
-            child: Icon(icon, size: 20, color: Brand.onSurfaceVariant),
-          ),
-        ),
-      );
-}
-
-/// 大幅图片头：真实海报铺满 + 模糊层 + 前景信息。
-/// 首页、详情页、登录页共用，保证「该用图片的地方用图片」。
-class PosterBackdrop extends StatelessWidget {
-  PosterBackdrop({
-    super.key,
-    required this.url,
-    required this.child,
-    this.height = 320,
-    this.darken = 0.42,
-  });
-  final String url;
-  final Widget child;
-  final double height;
-  final double darken;
-
-  @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          if (url.isNotEmpty)
-            CachedNetworkImage(
-              imageUrl: url,
-              fit: BoxFit.cover,
-              errorWidget: (_, __, ___) =>
-                  ColoredBox(color: Brand.surfaceHigh),
-            )
-          else
-            ColoredBox(color: Brand.surfaceHigh),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: <Color>[
-                  Brand.bg.withOpacity(darken * 0.4),
-                  Brand.bg.withOpacity(darken),
-                  Brand.bg,
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const <double>[0.0, 0.5, 1.0],
-              ),
-            ),
-          ),
-          child,
-        ],
+    return GestureDetector(
+      onTapDown: widget.onTap == null ? null : (_) => setState(() => _down = true),
+      onTapUp: widget.onTap == null ? null : (_) => setState(() => _down = false),
+      onTapCancel: widget.onTap == null ? null : () => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        duration: const Duration(milliseconds: 120),
+        scale: (_down && widget.onTap != null) ? 0.97 : 1.0,
+        child: widget.child,
       ),
     );
   }
 }
-
