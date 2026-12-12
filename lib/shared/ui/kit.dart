@@ -119,7 +119,7 @@ QxGlass buildQxGlass() {
     tint: Brand.surfaceContainerLow,
     tintStrong: Brand.surfaceContainer,
     border: Brand.outlineVariant,
-    hairline: Brand.outlineVariant.withValues(alpha: 0.55),
+    hairline: Brand.outlineVariant.withOpacity(0.55),
     glow: Colors.transparent,
     glowGradient: const LinearGradient(colors: <Color>[Colors.transparent, Colors.transparent]),
     panelShadow: const <BoxShadow>[],

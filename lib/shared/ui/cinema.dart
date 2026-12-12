@@ -176,8 +176,8 @@ class HeroBanner extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: <Color>[
-                      scheme.surface.withValues(alpha: 0.1),
-                      scheme.surface.withValues(alpha: 0.7),
+                      scheme.surface.withOpacity(0.1),
+                      scheme.surface.withOpacity(0.7),
                       scheme.surface,
                     ],
                     stops: const <double>[0.0, 0.6, 1.0],

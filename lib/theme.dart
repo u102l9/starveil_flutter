@@ -130,7 +130,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       thumbColor: scheme.primary,
       trackHeight: 3,
     ),
-    dialogTheme: DialogThemeData(
+    dialogTheme: DialogTheme(
       backgroundColor: scheme.surfaceContainerHigh,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
@@ -140,7 +140,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       ),
       trackColor: WidgetStateProperty.resolveWith<Color>(
         (Set<WidgetState> s) => s.contains(WidgetState.selected)
-            ? scheme.primary.withValues(alpha: 0.42)
+            ? scheme.primary.withOpacity(0.42)
             : scheme.surfaceContainerHighest,
       ),
     ),

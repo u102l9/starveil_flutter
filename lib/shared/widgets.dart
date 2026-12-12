@@ -840,8 +840,8 @@ class PosterBackdrop extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: <Color>[
-                  scheme.surface.withValues(alpha: darken * 0.4),
-                  scheme.surface.withValues(alpha: darken),
+                  scheme.surface.withOpacity(darken * 0.4),
+                  scheme.surface.withOpacity(darken),
                   scheme.surface,
                 ],
                 begin: Alignment.topCenter,
