@@ -11,6 +11,7 @@ import '../models/entities.dart';
 import '../shared/player_seek_gesture.dart';
 import '../shared/responsive.dart';
 import '../shared/video_loading.dart';
+import '../shared/video_preload.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -57,7 +58,8 @@ class _Resolved {
 
 class _PlayerPageState extends State<PlayerPage>
     with WidgetsBindingObserver {
-  late final Player _player = Player();
+  // 加大 mpv demuxer cache：播放时持续预读 HLS 后面的切片
+  late final Player _player = Player(configuration: videoPlayerConfiguration);
   late final VideoController _controller = VideoController(_player);
   late Future<_Resolved> _future;
   late String _mode;
@@ -215,30 +217,10 @@ class _PlayerPageState extends State<PlayerPage>
 
   void _open(_Resolved r) {
     _restoreProgress();
-    final Map<String, String> headers = <String, String>{};
     final String ua = r.ua.isNotEmpty ? r.ua : widget.ua;
-    if (ua.trim().isNotEmpty) {
-      headers['User-Agent'] = ua.trim();
-    }
-    // media_kit 1.1.x 的 Media 带 httpHeaders，但不同小版本签名不完全一致。
-    // 用 Function.apply 传命名参数：版本不支持时是运行时 NoSuchMethodError，
-    // 被这里兜住回退成无 UA 起播，绝不会因为一行可选参数让整个 App 编译不过。
-    if (headers.isNotEmpty) {
-      try {
-        final Media media = Function.apply(
-          Media.new,
-          <dynamic>[r.url],
-          <Symbol, dynamic>{#httpHeaders: headers},
-        ) as Media;
-        _player.open(media);
-        return;
-      } catch (_) {
-        // 落到下面的无 UA 分支
-      }
-    }
-    try {
-      _player.open(Media(r.url));
-    } catch (_) {}
+    // 解析到地址即加载起播，不等用户再点播放；UA 透传与版本兜底在 openVideo 里。
+    // 起播后由 mpv 的大 demuxer cache 持续预读后面的切片。
+    openVideo(_player, r.url, ua);
   }
 
   Future<_Resolved> _resolve() async {

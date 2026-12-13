@@ -36,6 +36,7 @@ lib/shared/ui/cinema.dart
 lib/shared/ui/adaptive.dart
 lib/shared/responsive.dart
 lib/shared/video_loading.dart
+lib/shared/video_preload.dart
 lib/shared/widgets.dart
 lib/theme.dart
 pubspec.yaml

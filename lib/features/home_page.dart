@@ -106,6 +106,9 @@ class _HomePageState extends State<HomePage> {
 
   /// 用户在这一页主动刷新：走单接口，并只更新 home 这一页缓存。
   void _triggerRefresh() {
+    // 首次加载动画期间不要触发单页刷新：后台聚合任务正在跑，
+    // 避免它写好的新缓存被当作「用户刷新」再走一遍单接口。
+    if (context.read<AppState>().firstLoadPending) return;
     _refresh = true;
     setState(() => _refreshKey++);
   }
@@ -144,7 +147,8 @@ class _HomePageState extends State<HomePage> {
             : state.firstLoadPending
                 ? const LoadingView(label: '首次加载数据…')
                 // 无缓存且后台失败：给重试入口，不静默空白
-                : (!state.hasCache && state.preloadError != null)
+                : (!state.hasCache && !state.firstLoadPending &&
+                    state.preloadError != null)
                     ? ErrorState(state.preloadError ?? '首次加载失败',
                         onRetry: () {
                           context.read<AppState>().retry();

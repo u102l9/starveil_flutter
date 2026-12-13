@@ -191,6 +191,24 @@ ck('SwitchListTile(' in wrp and 'Widget _permissionBar' in wrp,
 ck('enabled: canSeek' in dp and 'onChanged: _canSeek' in rp,
    '锁定时进度条仍可拖动')
 
+# ⑧ 首次加载 / 双端开屏 / 视频预加载 回归
+splash_src = r('lib/features/splash_page.dart')
+vp_src = r('lib/shared/video_preload.dart')
+state_src = r('lib/state/app_state.dart')
+ck('splash_windows.png' in splash_src and 'Capabilities.isWindows' in splash_src,
+   'Windows exe 开屏没用按安卓视觉重排的横版图')
+ck('while (_generation == generation)' in state_src and
+   'firstLoad: true' in state_src and
+   'Duration(minutes: 10)' in state_src,
+   '首次加载不再超时弹重试（应无限重试直到成功）')
+ck('bufferSize: 96 * 1024 * 1024' in vp_src and 'play: true' in vp_src and
+   'resolveNextEpisodeUrl' in vp_src,
+   '视频预加载：mpv 大 cache + 进页即播 + 下一集预解析')
+ck('videoPlayerConfiguration' in dp and 'videoPlayerConfiguration' in pp,
+   '详情页 / 独立播放页未接入预加载配置')
+ck('_nextUrls[nid]' in dp and '_preloadNextEpisode(gi, ei)' in dp,
+   '详情页缺下一集地址预解析命中')
+
 print(f'功能自检｜硬问题 {len(errors)}')
 for e in errors[:30]:
     print('  FAIL ', e)

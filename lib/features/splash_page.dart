@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../core/platform/capabilities.dart';
 import '../state/app_state.dart';
 
 /// 开屏：只展示品牌开屏图，按数据就绪情况进首页。
@@ -40,15 +41,21 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
+    // 双端各用自己比例的开屏图：安卓是 1440x3200 竖版 QHD，
+    // Windows exe 用按同一套品牌视觉重排的 1920x1080 横版，
+    // 避免宽窗口下把安卓竖图拉爆 / 裁掉主体。
+    final String asset = Capabilities.isWindows
+        ? 'assets/splash/splash_windows.png'
+        : 'assets/splash/splash.png';
     // Image.asset 不是 const 构造函数，外层不能用 const（dart analyze:
     // const_with_non_const），只把颜色常量单独 const 化。
     return Scaffold(
       backgroundColor: const Color(0xFFEFE7D8), // 图标底色，避免首帧闪白
       body: SizedBox.expand(
         child: Image.asset(
-          'assets/splash/splash.png',
+          asset,
           fit: BoxFit.cover,
-          filterQuality: FilterQuality.low, // 1440x3200 大图，优先解码速度
+          filterQuality: FilterQuality.low, // 大图优先解码速度
         ),
       ),
     );

@@ -11,6 +11,7 @@ import '../core/network/api_response.dart';
 import '../core/platform/capabilities.dart';
 import '../models/entities.dart';
 import '../shared/player_seek_gesture.dart';
+import '../shared/video_preload.dart';
 import '../shared/responsive.dart';
 import '../shared/video_loading.dart';
 import '../shared/widgets.dart';
@@ -61,7 +62,8 @@ class _MovieBody extends StatefulWidget {
 
 class _MovieBodyState extends State<_MovieBody>
     with WidgetsBindingObserver {
-  late final Player _player = Player();
+  // 加大 mpv demuxer cache：播放时持续预读 HLS 后面的切片
+  late final Player _player = Player(configuration: videoPlayerConfiguration);
   late final VideoController _controller = VideoController(_player);
   final TextEditingController _commentInput = TextEditingController();
   Timer? _viewTimer;
@@ -99,6 +101,8 @@ class _MovieBodyState extends State<_MovieBody>
   double _rate = 1.0;
   String _error = '';
   String _playUrl = '';
+  /// 播放当前集时后台预解析好的下一集地址：nid -> url（只缓存数据，不缓存视频文件）。
+  final Map<int, String> _nextUrls = <int, String>{};
   List<DanmakuItem> _danmaku = <DanmakuItem>[];
   List<VodItem> _guess = <VodItem>[];
   List<Map<String, dynamic>> _comments = <Map<String, dynamic>>[];
@@ -349,15 +353,18 @@ class _MovieBodyState extends State<_MovieBody>
     });
     final g = _groups[gi];
     final e = g.episodes[ei];
-    String url = '';
+    final int sid = g.sid > 0 ? g.sid : gi + 1;
+    final int nid = e.nid > 0 ? e.nid : ei + 1;
+    // 后台已经预解析好的下一集地址：直接用它起播，省掉一次解析往返。
+    String url = _nextUrls[nid] ?? '';
     String ua = g.ua;
     final api = context.read<AppState>().api;
-    if (api != null && widget.vodId > 0) {
+    if (url.isEmpty && api != null && widget.vodId > 0) {
       try {
         final env = await api.parsePlay(
           vodId: widget.vodId,
-          sid: g.sid > 0 ? g.sid : gi + 1,
-          nid: e.nid > 0 ? e.nid : ei + 1,
+          sid: sid,
+          nid: nid,
           source: g.sourceKey.isNotEmpty ? g.sourceKey : g.from,
           mode: g.mode,
         );
@@ -373,8 +380,7 @@ class _MovieBodyState extends State<_MovieBody>
     }
     if (url.isEmpty && api != null && widget.vodId > 0) {
       try {
-        final env = await api.playUrl(
-            widget.vodId, g.sid > 0 ? g.sid : gi + 1, e.nid > 0 ? e.nid : ei + 1);
+        final env = await api.playUrl(widget.vodId, sid, nid);
         url = (asMap(env.payload)['url'] ?? '').toString().trim();
       } catch (_) {}
     }
@@ -388,6 +394,8 @@ class _MovieBodyState extends State<_MovieBody>
       return;
     }
     _openMedia(url, ua);
+    // 当前集起播后，后台把后面一集的地址预解析好，切集时零等待。
+    _preloadNextEpisode(gi, ei);
     _loadDanmaku();
     _showControls();
     if (restore) _restoreProgress();
@@ -429,25 +437,34 @@ class _MovieBodyState extends State<_MovieBody>
     return msg;
   }
 
-  void _openMedia(String url, String ua) {
-    final Map<String, String> headers = <String, String>{};
-    if (ua.trim().isNotEmpty) headers['User-Agent'] = ua.trim();
-    if (headers.isNotEmpty) {
-      try {
-        final Media media = Function.apply(
-          Media.new,
-          <dynamic>[url],
-          <Symbol, dynamic>{#httpHeaders: headers},
-        ) as Media;
-        _player.open(media);
-        _player.setRate(_rate);
-        return;
-      } catch (_) {}
-    }
+  Future<void> _openMedia(String url, String ua) async {
+    // 拿到地址即加载起播，不等用户再点播放；UA 透传与版本兜底在 openVideo 里。
+    await openVideo(_player, url, ua);
     try {
-      _player.open(Media(url));
-      _player.setRate(_rate);
+      await _player.setRate(_rate);
     } catch (_) {}
+  }
+
+  /// 播放时预解析下一集的地址（只解析不播放，不改变当前播放状态）。
+  void _preloadNextEpisode(int gi, int ei) {
+    final QixingApi? api = context.read<AppState>().api;
+    if (api == null || widget.vodId <= 0) return;
+    final PlayGroup g = _groups[gi];
+    if (ei + 1 >= g.episodes.length) return;
+    final PlayEpisode next = g.episodes[ei + 1];
+    final int sid = g.sid > 0 ? g.sid : gi + 1;
+    final int nid = next.nid > 0 ? next.nid : ei + 2;
+    if (_nextUrls.containsKey(nid)) return;
+    resolveNextEpisodeUrl(
+      api,
+      vodId: widget.vodId,
+      sid: sid,
+      nextNid: nid,
+      sourceKey: g.sourceKey.isNotEmpty ? g.sourceKey : g.from,
+      mode: g.mode,
+    ).then((String u) {
+      if (mounted && u.isNotEmpty) _nextUrls[nid] = u;
+    });
   }
 
   Future<void> _loadDanmaku() async {

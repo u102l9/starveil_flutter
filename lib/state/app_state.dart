@@ -49,6 +49,10 @@ class AppState extends ChangeNotifier {
   /// 有缓存的「后台静默更新」不 bump：本次会话继续用旧缓存，下次打开生效。
   int dataVersion = 0;
 
+  /// init() 代号：retry() 会自增，让上一轮的后台重试循环自行退出，
+  /// 避免多个预加载任务同时写缓存。
+  int _generation = 0;
+
   /// 登录态版本号。任何登录/登出/资料变化都自增，页面据此重建。
   int authVersion = 0;
   Map<String, dynamic>? _user;
@@ -132,6 +136,7 @@ class AppState extends ChangeNotifier {
       (await cache.read(key))?.data;
 
   Future<void> init() async {
+    final int gen = ++_generation;
     status = BootStatus.loading;
     error = null;
     preloadDone = false;
@@ -171,7 +176,7 @@ class AppState extends ChangeNotifier {
         // 缓存过期或首次安装：聚合预加载放到后台跑，开屏不干等。
         status = BootStatus.ready;
         firstLoadPending = !any;
-        _startBackgroundPreload(client, hasCache: any);
+        _startBackgroundPreload(client, hasCache: any, generation: gen);
       }
       notifyListeners();
       // 「我的」页不缓存：每次冷启动重新取用户资料。
@@ -187,28 +192,68 @@ class AppState extends ChangeNotifier {
 
   /// 后台跑聚合预加载：成功只写缓存，有旧缓存时不通知页面（下次打开生效）；
   /// 无缓存时 bump dataVersion，让首页结束首次加载动画、读新缓存渲染。
-  void _startBackgroundPreload(QixingApi client, {required bool hasCache}) {
-    _runBackground(client, hasCache);
+  void _startBackgroundPreload(
+    QixingApi client, {
+    required bool hasCache,
+    required int generation,
+  }) {
+    _runBackground(client, hasCache, generation);
   }
 
-  Future<void> _runBackground(QixingApi client, bool hadCache) async {
+  Future<void> _runBackground(
+      QixingApi client, bool hadCache, int generation) async {
+    if (!hadCache) {
+      // 首次安装：不设超时、不弹重试，后台一直重试到加载成功为止。
+      // 首页保持「首次加载数据…」动画，成功后才写缓存并渲染。
+      // 每次请求本身给足超时余量（聚合接口一次要查全站数据，可能很慢），
+      // 失败只做短暂退避继续下一轮，绝不结束任务。
+      int attempt = 0;
+      while (_generation == generation) {
+        attempt++;
+        try {
+          await _runPreload(client, background: true, firstLoad: true);
+          preloadError = null;
+          break;
+        } catch (e) {
+          preloadError = '$e';
+        }
+        final int waitMs = (attempt < 5 ? attempt : 5) * 800;
+        await Future<void>.delayed(Duration(milliseconds: waitMs));
+      }
+      if (_generation != generation) return;
+      preloadDone = true;
+      firstLoadPending = false;
+      dataVersion++;
+      notifyListeners();
+      return;
+    }
+    // 有旧缓存：后台静默更新，失败就继续用旧缓存，本次会话不打扰用户。
     try {
       await _runPreload(client, background: true);
       preloadError = null;
     } catch (e) {
       preloadError = '$e';
     } finally {
+      if (_generation != generation) return;
       preloadDone = true;
       firstLoadPending = false;
-      if (!hadCache) dataVersion++;
       notifyListeners();
     }
   }
 
   /// 聚合接口一次拿回全站数据，按页分别写入各自缓存。
   /// [background] = true 时跳过用户中途刷新过的页，不覆盖较新的单接口结果。
-  Future<void> _runPreload(QixingApi client, {bool background = false}) async {
-    final ApiEnvelope env = await client.preload();
+  Future<void> _runPreload(
+    QixingApi client, {
+    bool background = false,
+    bool firstLoad = false,
+  }) async {
+    final ApiEnvelope env = firstLoad
+        ? await client.preload(
+            connect: const Duration(seconds: 30),
+            timeout: const Duration(minutes: 10),
+          )
+        : await client.preload();
     final Map<String, dynamic> groups = asMap(env.payload);
     Map<String, dynamic> newConfig = <String, dynamic>{};
     for (final String key in PageCache.pages) {
@@ -219,7 +264,11 @@ class AppState extends ChangeNotifier {
       if (background && cache.wasUserRefreshed(key)) continue;
       await cache.write(key, data);
     }
-    if (newConfig.isNotEmpty && !background) _applyConfig(newConfig);
+    // 首次加载成功后内存里还没有 startup 配置，必须立刻应用；
+    // 有旧缓存的后台静默更新不动内存态，下次打开软件才生效。
+    if (newConfig.isNotEmpty && (!background || firstLoad)) {
+      _applyConfig(newConfig);
+    }
   }
 
   /// config 页缓存内容：{'startup': envelope raw, 'filters': envelope raw}
