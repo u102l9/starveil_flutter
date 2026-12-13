@@ -62,6 +62,7 @@ server/qxysapi/ws/room_server.php
 ci/android/app/src/main/AndroidManifest.xml
 ci/android/app/src/main/kotlin/com/qxys/fs/MainActivity.kt
 ci/build_apk_with_retry.sh
+ci/use_maven_mirrors.py
 ci/patch_android.py
 ci/patch_kotlin.py
 # 自检工具

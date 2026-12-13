@@ -20,8 +20,11 @@ pubspec.yaml / analysis_options.yaml
 
 推到仓库即触发 Actions，不需要任何 Secret：
 
-- Android：Flutter 3.29.x + JDK 17，内置签名，产物 `旗星影视-Android`
-- Windows：Flutter 3.24.x + VS 2022 + Inno Setup，产物 `旗星影视-Windows` / `旗星影视-便携版`
+- Android：Flutter 3.29.x + JDK 17，内置签名，`--split-per-abi` 按架构分包，
+  产物 `旗星影视-ARM`（armeabi-v7a / arm64-v8a）与 `旗星影视-x86`（x86_64）
+- Windows：Flutter 3.24.x + VS 2022 + Inno Setup，产物只有 `旗星影视-Windows` 安装包
+- CI 限流防护：`ci/use_maven_mirrors.py` 切镜像优先的 Gradle 仓库，依赖缓存拆成
+  restore + 失败也 save（带 run_id 逐轮累积），`ci/build_apk_with_retry.sh` 退避重试兜底
 
 本地：
 

@@ -10,18 +10,20 @@
 # 测试可用环境变量缩短节奏：QXYS_MAX_TRIES / QXYS_RETRY_WAIT / QXYS_BASE_WAIT。
 set +e
 
-MAX_TRIES="${QXYS_MAX_TRIES:-5}"
-BASE_WAIT="${QXYS_BASE_WAIT:-30}"
+MAX_TRIES="${QXYS_MAX_TRIES:-8}"
+BASE_WAIT="${QXYS_BASE_WAIT:-45}"
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 
 is_rate_limited() {
-    grep -qE '429|Too Many Requests|Gradle threw an error while downloading artifacts' "$LOG"
+    # 除了明确的 429，镜像 / GitHub releases 偶发的下载失败也值得退避再试；
+    # 编译错误、dart analyze 错误等不含这些关键词，仍会立刻退出保留现场。
+    grep -qE '429|Too Many Requests|Gradle threw an error while downloading artifacts|Could not GET |Could not resolve |Read timed out|Connection reset' "$LOG"
 }
 
 for i in $(seq 1 "$MAX_TRIES"); do
-    echo "::group::flutter build apk --release（第 ${i}/${MAX_TRIES} 次）"
-    flutter build apk --release 2>&1 | tee "$LOG"
+    echo "::group::flutter build apk --release --split-per-abi（第 ${i}/${MAX_TRIES} 次）"
+    flutter build apk --release --split-per-abi 2>&1 | tee "$LOG"
     rc=${PIPESTATUS[0]}
     echo "::endgroup::"
     if [ "$rc" -eq 0 ]; then

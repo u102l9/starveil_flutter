@@ -141,6 +141,29 @@ def main():
 
     wf = (ROOT / '.github/workflows/build.yml').read_text(encoding='utf-8')
     ok('bash ci/build_apk_with_retry.sh' in wf, 'Android job 已改用退避重试脚本')
+    # ---- 5 次重试全撞 429 的根治回归 ----
+    # 根因不是「退避不够久」，而是 actions/cache 只在 job 成功时存档：
+    # 失败 → 不存档 → 下次从零下载 → 又 429 的死循环。加上镜像与分包。
+    ok('--split-per-abi' in src and 'app-x86_64-release.apk' not in src,
+       '重试脚本已改为按 ABI 分包构建')
+    ok('ci/use_maven_mirrors.py' in wf and
+       (ROOT / 'ci' / 'use_maven_mirrors.py').exists(),
+       'workflow 已接入 Maven 镜像切换脚本')
+    mirror = (ROOT / 'ci' / 'use_maven_mirrors.py').read_text(encoding='utf-8')
+    ok('maven.aliyun.com/repository/public' in mirror and
+       'maven-central.storage-download.googleapis.com' in mirror,
+       '镜像脚本同时配阿里云与 Google Cloud 镜像')
+    ok('settings.gradle.kts' in mirror and 'build.gradle.kts' in mirror,
+       '镜像脚本覆盖 pluginManagement 与 allprojects 两处仓库')
+    ok('actions/cache/restore@v5' in wf and 'actions/cache/save@v5' in wf and
+       'if: always()' in wf,
+       '缓存拆成 restore + 失败也 save（打破限流死循环）')
+    ok('github.run_id' in wf and '~/.pub-cache' in wf,
+       '缓存 key 逐 run 累积且覆盖 pub-cache 里的原生 jar')
+    ok('旗星影视-ARM' in wf and '旗星影视-x86' in wf and
+       '旗星影视-Android' not in wf,
+       'x86 与 arm 分开打包，不再上传混装 fat APK')
+    ok('旗星影视-便携版' not in wf, '便携版已不再打包')
     ok('~/.gradle/caches' in wf, 'Android job 已缓存 Gradle 依赖（减少 429 概率）')
     ok(wf.count('tools/test_gradle_429_retry.py') == 2, '两个 job 都接入本回归')
     ok('set +e' in wf and 'build_once()' in wf, 'Windows 三段重试未被改坏')
@@ -150,7 +173,8 @@ def main():
     mf = ROOT / 'tools' / 'overlay_manifest.txt'
     listed = [ln.strip() for ln in mf.read_text(encoding='utf-8').splitlines()
               if ln.strip() and not ln.strip().startswith('#')]
-    for must in ('ci/build_apk_with_retry.sh', 'tools/test_gradle_429_retry.py'):
+    for must in ('ci/build_apk_with_retry.sh', 'ci/use_maven_mirrors.py',
+                 'tools/test_gradle_429_retry.py'):
         ok(must in listed, f'overlay_manifest 已登记 {must}')
 
     print(f'\n结果: {PASS} 通过 / {FAIL} 失败')
