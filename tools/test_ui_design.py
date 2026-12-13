@@ -232,6 +232,10 @@ def main():
        '桌面侧栏玻璃化')
     ok(not (ROOT / 'lib/features/detail_page.dart').exists(),
        '详情页已整体移除')
+    mp = r('lib/shared/media_picker.dart')
+    ok('context.read<AppState>()' not in mp or
+       "package:provider/provider.dart" in mp,
+       '选集面板用了 context.read 却没 import provider')
     wrp = r('lib/features/watch_together/watch_room_page.dart')
     ok('c.qx.tintStrong' in wrp and 'Hairline(vertical: true)' in wrp,
        '一起看桌面右侧玻璃面板 + 细高光分隔')
