@@ -40,8 +40,10 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: Color(0xFFEFE7D8), // 图标底色，避免首帧闪白
+    // Image.asset 不是 const 构造函数，外层不能用 const（dart analyze:
+    // const_with_non_const），只把颜色常量单独 const 化。
+    return Scaffold(
+      backgroundColor: const Color(0xFFEFE7D8), // 图标底色，避免首帧闪白
       body: SizedBox.expand(
         child: Image.asset(
           'assets/splash/splash.png',
