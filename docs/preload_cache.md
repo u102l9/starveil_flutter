@@ -124,6 +124,10 @@ data: {
 - 播放页下方常驻详情区（`lib/shared/media_detail.dart`）：影片信息卡、
   播放源横排、选集、猜你喜欢与「详情 / 评论」两个标签；点选集或线路
   直接回调播放页换集、重新走一次服务器解析起播，宽屏时详情区放右侧。
+- 播放器控件沿用原来详情页那套覆盖式渐变条（`lib/shared/player_controls.dart`）：
+  `InlineControls`（进度条 + 全屏）盖在画面上，`FullControls` 用于全屏；
+  `Video` 必须 `controls: (state) => const SizedBox.shrink()`，否则点画面会
+  弹出 media_kit 自带的默认控件。
 
 ## 双端开屏图
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +12,7 @@ import '../core/navigation/player_entry.dart';
 import '../core/share/share_code.dart';
 import '../shared/media_detail.dart';
 import '../models/entities.dart';
+import '../shared/player_controls.dart';
 import '../shared/player_seek_gesture.dart';
 import '../shared/responsive.dart';
 import '../shared/share_sheet.dart';
@@ -79,6 +81,7 @@ class _PlayerPageState extends State<PlayerPage>
   double _rate = 1.0;
   bool _danmakuOn = true;
   bool _controlsVisible = true;
+  bool _fullscreen = false;
   int _surfaceEpoch = 0;
   Duration _savedPosition = Duration.zero;
   bool _wasPlaying = false;
@@ -315,6 +318,154 @@ class _PlayerPageState extends State<PlayerPage>
     });
   }
 
+  /// 全屏：沿用原来详情页那套沉浸式横屏 + 顶部返回 / 底部完整控件。
+  void _setFullscreen(bool value) {
+    if (mounted) setState(() => _controlsVisible = true);
+    _resetHideTimer();
+    if (mounted) setState(() => _fullscreen = value);
+    try {
+      SystemChrome.setEnabledSystemUIMode(
+          value ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+      SystemChrome.setPreferredOrientations(value
+          ? <DeviceOrientation>[
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight,
+            ]
+          : <DeviceOrientation>[DeviceOrientation.portraitUp]);
+    } catch (_) {}
+  }
+
+  /// 拉取线路 / 剧集列表（选集弹层与下一集共用）。
+  Future<List<PlayGroup>> _loadGroups() async {
+    final QixingApi? api = context.read<AppState>().api;
+    if (api == null || widget.vodId <= 0) return <PlayGroup>[];
+    try {
+      final ApiEnvelope env = await api.vodDetail(widget.vodId);
+      return PlayGroup.fromApi(asMap(env.payload)['vod_play_list']);
+    } catch (_) {
+      return <PlayGroup>[];
+    }
+  }
+
+  void _applyGroupPick(List<PlayGroup> groups, int gi, int ei) {
+    if (gi >= groups.length || ei >= groups[gi].episodes.length) return;
+    final PlayGroup g = groups[gi];
+    final PlayEpisode e = g.episodes[ei];
+    _applyPick(MediaPick(
+      vodId: widget.vodId,
+      title: _title,
+      sid: g.sid > 0 ? g.sid : gi + 1,
+      nid: e.nid > 0 ? e.nid : ei + 1,
+      sourceKey: g.sourceKey.isNotEmpty ? g.sourceKey : g.from,
+      sourceName: g.label,
+      epName: e.name,
+      ua: g.ua,
+    ));
+  }
+
+  /// 全屏底栏「选集」：线路 + 剧集弹层，点选就地换集。
+  Future<void> _showEpisodeSheet() async {
+    final List<PlayGroup> groups = await _loadGroups();
+    if (!mounted || groups.isEmpty) return;
+    int gi = 0;
+    int ei = 0;
+    for (int i = 0; i < groups.length; i++) {
+      if (groups[i].sid == _sid) {
+        gi = i;
+        for (int j = 0; j < groups[i].episodes.length; j++) {
+          if (groups[i].episodes[j].nid == _nid) {
+            ei = j;
+            break;
+          }
+        }
+        break;
+      }
+    }
+    int sGi = gi;
+    int sEi = ei;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Brand.surface,
+      builder: (BuildContext c) => StatefulBuilder(
+        builder: (BuildContext c, StateSetter setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('播放源 / 选集',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Brand.text)),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  children: <Widget>[
+                    for (int i = 0; i < groups.length; i++)
+                      ChoiceChip(
+                        label: Text(groups[i].label,
+                            style: const TextStyle(fontSize: 12)),
+                        selected: sGi == i,
+                        selectedColor: Brand.accent,
+                        onSelected: (_) => setSheet(() {
+                          sGi = i;
+                          sEi = 0;
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 190,
+                  child: GridView.count(
+                    crossAxisCount: 4,
+                    childAspectRatio: 2.1,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    children: <Widget>[
+                      for (int j = 0;
+                          j < groups[sGi].episodes.length;
+                          j++)
+                        ChoiceChip(
+                          label: Text(groups[sGi].episodes[j].name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11)),
+                          selected: sEi == j,
+                          selectedColor: Brand.accent,
+                          onSelected: (_) {
+                            _applyGroupPick(groups, sGi, j);
+                            Navigator.of(c).pop();
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _nextEpisode() async {
+    final List<PlayGroup> groups = await _loadGroups();
+    for (int i = 0; i < groups.length; i++) {
+      if (groups[i].sid != _sid) continue;
+      for (int j = 0; j < groups[i].episodes.length; j++) {
+        if (groups[i].episodes[j].nid == _nid &&
+            j + 1 < groups[i].episodes.length) {
+          _applyGroupPick(groups, i, j + 1);
+          return;
+        }
+      }
+      return;
+    }
+  }
+
   void _setRate(double r) {
     try {
       _player.setRate(r);
@@ -397,11 +548,26 @@ class _PlayerPageState extends State<PlayerPage>
     _hideTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _player.dispose();
+    if (_fullscreen) {
+      try {
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+        SystemChrome.setPreferredOrientations(
+            <DeviceOrientation>[DeviceOrientation.portraitUp]);
+      } catch (_) {}
+    }
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    // 全屏：只留画面与覆盖式控件，隐藏顶栏和下面的详情区。
+    if (_fullscreen) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: AmbientBackdrop(child: _playerSection()),
+      );
+    }
+    return Scaffold(
         backgroundColor: Colors.black,
         appBar: BrandTopBar(
           title: _title,
@@ -438,6 +604,7 @@ class _PlayerPageState extends State<PlayerPage>
                 ],
               )),
       );
+  }
 
   /// 桌面右侧就是播放器下面的详情区（宽屏时改放右侧，内容不变）。
   Widget _desktopSide() => _detailArea();
@@ -500,6 +667,11 @@ class _PlayerPageState extends State<PlayerPage>
               onTap: _toggleControls,
               onDoubleTap: _togglePlay,
               onSeek: _seekTo,
+              fullscreen: _fullscreen,
+              onFullscreen: () => _setFullscreen(true),
+              onBack: () => _setFullscreen(false),
+              onNext: _nextEpisode,
+              onEpisodes: _showEpisodeSheet,
             );
           },
         );
@@ -554,6 +726,11 @@ class _PlayerBody extends StatelessWidget {
     this.onTap,
     this.onDoubleTap,
     this.onSeek,
+    this.fullscreen = false,
+    this.onFullscreen,
+    this.onBack,
+    this.onNext,
+    this.onEpisodes,
   });
   final VideoController controller;
   final Player player;
@@ -571,161 +748,84 @@ class _PlayerBody extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onDoubleTap;
   final ValueChanged<Duration>? onSeek;
+  final bool fullscreen;
+  final VoidCallback? onFullscreen;
+  final VoidCallback? onBack;
+  final VoidCallback? onNext;
+  final VoidCallback? onEpisodes;
 
+  /// 控件层盖在视频画面上（渐变底），不是画面下方一条不透明工具栏。
+  /// Video 必须关掉 media_kit_video 的自带控件，否则点画面会弹出 SDK 默认那套。
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
         children: <Widget>[
-          Expanded(
-            child: Stack(
-              children: <Widget>[
-                Positioned.fill(
-                  child: PlayerSeekGesture(
-                    player: player,
-                    onTap: onTap,
-                    onDoubleTap: onDoubleTap,
-                    onSeek: onSeek,
-                    child: VideoLoadWatcher(
-                      player: player,
-                      onRetry: onRetry,
-                      onSwitchSource: onSwitchSource,
-                      child: Video(
-                          key: ValueKey<int>(surfaceEpoch),
-                          controller: controller),
+          Positioned.fill(
+            child: PlayerSeekGesture(
+              player: player,
+              onTap: onTap,
+              onDoubleTap: onDoubleTap,
+              onSeek: onSeek,
+              child: VideoLoadWatcher(
+                player: player,
+                onRetry: onRetry,
+                onSwitchSource: onSwitchSource,
+                child: Video(
+                    key: ValueKey<int>(surfaceEpoch),
+                    controller: controller,
+                    controls: (state) => const SizedBox.shrink()),
+              ),
+            ),
+          ),
+          if (danmaku.isNotEmpty && danmakuOn)
+            Positioned(
+              top: 14,
+              left: 16,
+              right: 16,
+              height: 96,
+              child: IgnorePointer(
+                child: ListView.builder(
+                  itemCount: danmaku.length.clamp(0, 8),
+                  itemBuilder: (_, int i) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(
+                      danmaku[i].text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        shadows: <Shadow>[Shadow(blurRadius: 4)],
+                      ),
                     ),
                   ),
                 ),
-                if (danmaku.isNotEmpty && danmakuOn)
-                  Positioned(
-                    top: 14,
-                    left: 16,
-                    right: 16,
-                    height: 96,
-                    child: IgnorePointer(
-                      child: ListView.builder(
-                        itemCount: danmaku.length.clamp(0, 8),
-                        itemBuilder: (_, int i) => Padding(
-                          padding: EdgeInsets.symmetric(vertical: 2),
-                          child: Text(
-                            danmaku[i].text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              shadows: <Shadow>[Shadow(blurRadius: 4)],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (controlsVisible)
-            SafeArea(
-              top: false,
-              child: Container(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 14),
-              decoration: BoxDecoration(
-                color: Brand.surfaceContainerLow,
-                border: Border(top: BorderSide(color: Brand.line)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 13, color: Brand.text)),
-                      ),
-                      if (sourceName.isNotEmpty)
-                        Text(sourceName,
-                            style: TextStyle(
-                                fontSize: 11, color: Brand.faint)),
-                    ],
-                  ),
-                  SizedBox(height: 10),
-                  Row(
-                    children: <Widget>[
-                      _Ctrl(
-                          icon: Icons.closed_caption_off_rounded,
-                          active: danmakuOn,
-                          onTap: onToggleDanmaku),
-                      SizedBox(width: 6),
-                      PopupMenuButton<double>(
-                        initialValue: rate,
-                        color: Brand.surfaceContainerHigh,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(UiTokens.rMd)),
-                        onSelected: onRate,
-                        itemBuilder: (_) => <PopupMenuEntry<double>>[
-                          PopupMenuItem<double>(
-                              value: 0.75, child: Text('0.75×')),
-                          PopupMenuItem<double>(
-                              value: 1.0, child: Text('1.0×')),
-                          PopupMenuItem<double>(
-                              value: 1.25, child: Text('1.25×')),
-                          PopupMenuItem<double>(
-                              value: 1.5, child: Text('1.5×')),
-                          PopupMenuItem<double>(
-                              value: 2.0, child: Text('2.0×')),
-                        ],
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: Brand.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Brand.line),
-                          ),
-                          child: Text(
-                              '${rate == rate.toInt() ? rate.toInt() : rate}×',
-                              style: TextStyle(
-                                  fontSize: 12, color: Brand.text)),
-                        ),
-                      ),
-                      SizedBox(width: 6),
-                      _Ctrl(
-                          icon: Icons.play_arrow_rounded,
-                          onTap: () => player.play()),
-                      SizedBox(width: 6),
-                      _Ctrl(
-                          icon: Icons.pause_rounded,
-                          onTap: () => player.pause()),
-                    ],
-                  ),
-                ],
               ),
             ),
-          ),
+          if (controlsVisible) ...<Widget>[
+            if (fullscreen)
+              FullControls(
+                player: player,
+                title: title,
+                rate: rate,
+                danmakuOn: danmakuOn,
+                onBack: onBack ?? () {},
+                onRate: onRate,
+                onToggleDanmaku: onToggleDanmaku,
+                onNext: onNext ?? () {},
+                onEpisodes: onEpisodes ?? () {},
+              )
+            else
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: InlineControls(
+                  player: player,
+                  onFullscreen: onFullscreen ?? () {},
+                ),
+              ),
+          ],
         ],
-      );
-}
-
-class _Ctrl extends StatelessWidget {
-  _Ctrl({required this.icon, required this.onTap, this.active = true});
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: Brand.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Brand.line),
-          ),
-          child: Icon(icon, size: 20,
-              color: active ? Brand.text : Brand.faint),
-        ),
       );
 }

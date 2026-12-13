@@ -96,14 +96,20 @@ def main():
         for d in dead:
             ok(d not in t, f'{label}已移除死控件 {d}')
     # 重复弹幕图标：全屏底栏原来有两个都绑 onToggleDanmaku 的图标
-    ok(pp.count('onTap: onToggleDanmaku') == 1,
+    ctl = r('lib/shared/player_controls.dart')
+    ok(ctl.count('onTap: onToggleDanmaku') == 1,
        '全屏底栏只留一个弹幕开关，重复图标已删')
+    ok('controls: (state) => const SizedBox.shrink()' in pp and
+       'class InlineControls' in ctl and 'InlineControls(' in pp,
+       '播放器必须用覆盖式自定义控件并关掉 media_kit 自带控件')
+    ok('Brand.surfaceContainerLow' not in ctl,
+       '控件不该是画面下方的不透明工具栏')
     # 详情页已移除：选集 / 线路面板接在播放页里
     ok(not (ROOT / 'lib/features/detail_page.dart').exists() and
        'MediaDetail(' in pp and "_sectionTitle('选集'" in
        (ROOT / 'lib/shared/media_detail.dart').read_text(encoding='utf-8'),
        '详情页已删且播放源/选集详情区加回播放页')
-    ok('PopupMenuButton<double>' in pp, '独立播放页倍速菜单仍在')
+    ok('PopupMenuButton<double>' in ctl, '播放页倍速菜单仍在')
     ok('Icons.replay_10_rounded' in rp and 'Icons.forward_10_rounded' in rp,
        '房间页 ±10 秒按钮仍在')
 

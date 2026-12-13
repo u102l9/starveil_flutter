@@ -196,6 +196,15 @@ ck('bufferSize: 96 * 1024 * 1024' in vp_src and 'play: true' in vp_src,
 ck('resolveNextEpisodeUrl' not in vp_src,
    '详情页专属的下一集预解析未随详情页一起删掉')
 ck('videoPlayerConfiguration' in pp, '播放页未接入预加载配置')
+ctl = r('lib/shared/player_controls.dart')
+ck('controls: (state) => const SizedBox.shrink()' in pp and
+   'InlineControls(' in pp and 'FullControls(' in pp and
+   'class InlineControls' in ctl,
+   '播放器控件没恢复成原来那套覆盖式控件（或 SDK 默认控件没关）')
+ck('SeekRow(' in ctl and 'onFullscreen' in ctl,
+   '播放控件缺进度条 / 全屏入口')
+ck('Brand.surfaceContainerLow' not in ctl and '_Ctrl(' not in pp,
+   '播放器下面仍残留不透明工具栏')
 
 # ⑧b 详情页整体移除 / 后台「播放解析」卡片移除 回归
 ck(not (ROOT / 'lib/features/detail_page.dart').exists() and
