@@ -7,7 +7,7 @@
 ```
 .github/workflows/build.yml   CI：Android APK + Windows EXE
 lib/                          Flutter 全部页面与网络层
-ci/                           构建脚本、内置正式签名、Android 资源模板
+ci/                           构建脚本、内置正式签名、Android 资源模板与双端图标
 installer.iss                 Windows 安装包脚本（Inno Setup）
 server/qxysapi/               旗星后端插件源码（部署到站点 addons/qxysapi/）
 server/icciu_api.php          站点根入口（部署到站点根目录）
@@ -30,6 +30,8 @@ flutter build windows --release   # Windows 上
 ```
 
 `android/` 与 `windows/` 平台骨架由 CI 用 `flutter create --org com.qxys --project-name fs` 生成，仓库里不放；`ci/` 下是生成后覆盖进去的资源与签名。
+
+应用图标统一放在 `ci/`：Android 各密度 `mipmap-*` 在 `ci/android/app/src/main/res/`，Windows 多尺寸 ico 在 `ci/windows/app_icon.ico`，商店展示图在 `ci/icons/`。CI 生成骨架后会覆盖默认图标（安装包图标由 `installer.iss` 的 `SetupIconFile` 引用）。
 
 ## 身份与包名
 

@@ -89,6 +89,8 @@ jobs:
           cp ci/android/app/src/main/res/xml/network_security_config.xml android/app/src/main/res/xml/network_security_config.xml
           cp ci/android/app/src/debug/res/xml/network_security_config.xml android/app/src/debug/res/xml/network_security_config.xml
           cp ci/android/app/src/main/kotlin/com/qxys/fs/MainActivity.kt android/app/src/main/kotlin/com/qxys/fs/MainActivity.kt
+          # 启动图标：传统 + 自适应（含 Android 13 单色主题图标），覆盖骨架默认图标
+          cp -r ci/android/app/src/main/res/mipmap-* android/app/src/main/res/
 
       - name: 放置内置签名文件
         shell: bash
@@ -159,6 +161,10 @@ jobs:
       - name: 生成平台骨架
         shell: bash
         run: flutter create --platforms=android,windows --org com.qxys --project-name fs .
+
+      - name: 覆盖 Windows 应用图标
+        shell: bash
+        run: cp ci/windows/app_icon.ico windows/runner/resources/app_icon.ico
 
       - name: 设置窗口标题为旗星影视
         shell: pwsh
