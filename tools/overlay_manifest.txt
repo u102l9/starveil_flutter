@@ -10,7 +10,10 @@ lib/core/cache/avatar_cache.dart
 lib/shared/avatar_image.dart
 lib/core/network/api_client.dart
 lib/core/network/api_paths.dart
+lib/core/share/share_code.dart
+lib/core/share/share_navigator.dart
 lib/features/browse_page.dart
+lib/features/command_page.dart
 lib/features/detail_page.dart
 lib/features/feedback_page.dart
 lib/features/home_page.dart
@@ -18,6 +21,7 @@ lib/features/legal_page.dart
 lib/features/login_page.dart
 lib/features/my_library_page.dart
 lib/features/player_page.dart
+lib/features/scan_page.dart
 lib/features/search_page.dart
 lib/features/settings_page.dart
 lib/features/shell.dart
@@ -37,6 +41,7 @@ lib/shared/ui/adaptive.dart
 lib/shared/responsive.dart
 lib/shared/video_loading.dart
 lib/shared/video_preload.dart
+lib/shared/share_sheet.dart
 lib/shared/widgets.dart
 lib/theme.dart
 pubspec.yaml
@@ -47,12 +52,15 @@ server/qxysapi/src/Kernel.php
 server/qxysapi/src/Repo/Vods.php
 server/qxysapi/src/Support/PlaySourceConfig.php
 server/qxysapi/src/Service/Preload.php
+server/qxysapi/src/Service/Parser.php
+server/share.html
 server/qxysapi/src/Watch/RoomStore.php
 server/qxysapi/tests/room_store_test.php
 server/qxysapi/ws/room_server.php
 # 构建 / CI
 .github/workflows/build.yml
 ci/android/app/src/main/AndroidManifest.xml
+ci/android/app/src/main/kotlin/com/qxys/fs/MainActivity.kt
 ci/build_apk_with_retry.sh
 ci/patch_android.py
 ci/patch_kotlin.py

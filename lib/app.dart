@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'core/config/app_config.dart';
+import 'core/share/share_navigator.dart';
 import 'core/platform/capabilities.dart';
+import 'features/command_page.dart';
 import 'features/detail_page.dart';
 import 'features/feedback_page.dart';
 import 'features/urge_page.dart';
@@ -12,6 +14,7 @@ import 'features/login_page.dart';
 import 'features/legal_page.dart';
 import 'features/my_library_page.dart';
 import 'features/player_page.dart';
+import 'features/scan_page.dart';
 import 'features/search_page.dart';
 import 'features/settings_page.dart';
 import 'features/shell.dart';
@@ -138,6 +141,16 @@ GoRouter _buildRouter() => GoRouter(
           pageBuilder: (_, GoRouterState s) => _transition(s, TaskPage()),
         ),
         GoRoute(
+          // 口令页：安卓 / Windows 都能粘贴分享口令进入指定页面
+          path: '/command',
+          pageBuilder: (_, GoRouterState s) => _transition(s, CommandPage()),
+        ),
+        GoRoute(
+          // 软件内扫码：仅安卓入口，Windows 不显示
+          path: '/scan',
+          pageBuilder: (_, GoRouterState s) => _transition(s, ScanPage()),
+        ),
+        GoRoute(
           path: '/watch/room',
           pageBuilder: (_, GoRouterState s) =>
               _transition(s, WatchRoomPage()),
@@ -189,6 +202,19 @@ class _QixingAppState extends State<QixingApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 冷启动：先读外部拉起的链接，没有再读第一个剪贴板（口令分享）。
+    // 结果挂到 AppState，由开屏结束后消费，避免被 splash 的 go('/shell') 覆盖。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ShareNavigator.captureExternal(context);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      // 回前台 / 被新 intent 拉起：再查一次 intent 与剪贴板
+      ShareNavigator.captureExternal(context);
+    }
   }
 
   @override

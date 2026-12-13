@@ -1,17 +1,21 @@
 package com.qxys.fs
 
+import android.content.ContentValues
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * 手机端保留的原生能力桥（投屏 DLNA / 激励视频）。
+ * 手机端原生能力桥。
  *
- * 这两个能力在 Flutter 生态没有现成插件，保留方式是把原 Kotlin 工程里
- * feature/cast 与 ads/TradPlus 模块接进下面的 when 分支即可：
- *   "cast"       -> CastSessionService / CastActionReceiver
- *   "rewardedAd" -> TradPlusAdProvider / AdRewardHost
- * 桌面端不编译本文件，Capabilities 里对应开关自动为 false，UI 也不显示入口。
+ * - cast / rewardedAd：原 Kotlin 工程里的投屏与激励视频模块接入点（桌面端不编译本文件）；
+ * - consumeIntentLink：取出外部拉起的 qxys:// 或 share.html 链接，交给 Flutter 解析分享码；
+ * - sharePng：把生成的海报 PNG 交给系统分享（无需额外插件 / FileProvider）。
  */
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -21,9 +25,68 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "cast" -> result.success(false)       // TODO 接原 Cast 模块
                     "rewardedAd" -> result.success(false) // TODO 接原 TradPlus 模块
+                    "consumeIntentLink" -> {
+                        result.success(consumeIntentLink())
+                    }
+                    "sharePng" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        val name = call.argument<String>("name") ?: "旗星影视海报"
+                        result.success(if (bytes == null) false else sharePng(bytes, name))
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** 冷启动 intent 或 onNewIntent 带来的链接，取一次即清，避免回前台重复导航。 */
+    private fun consumeIntentLink(): String? {
+        val link = intent?.dataString
+        if (link != null) {
+            intent?.data = null
+        }
+        return link
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    /** 海报写入相册并 ACTION_SEND；全部异常都只回 false，不影响页面。 */
+    private fun sharePng(bytes: ByteArray, name: String): Boolean {
+        return try {
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "$name.png")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/旗星影视")
+                }
+                val inserted = contentResolver
+                    .insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                inserted?.let { u ->
+                    contentResolver.openOutputStream(u)?.use { it.write(bytes) }
+                }
+                inserted
+            } else {
+                @Suppress("DEPRECATION")
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                @Suppress("DEPRECATION")
+                val path = MediaStore.Images.Media.insertImage(
+                    contentResolver, bitmap, name, "旗星影视 · 分享海报")
+                path?.let { Uri.parse(it) }
+            }
+            if (uri == null) return false
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, "旗星影视 · 好片，随时开场")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, "分享海报"))
+            true
+        } catch (e: Exception) {
+            false
+        }
     }
 
     companion object {

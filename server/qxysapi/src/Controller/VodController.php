@@ -282,7 +282,17 @@ final class VodController extends BaseController
             : PlaySourceConfig::globalParseApi();
         $result = Parser::resolve($api, $url, $ua);
         if (!$result['ok']) {
-            Json::fail(502, '解析失败：' . $result['msg']);
+            // 解析接口拿不到地址时**不要直接 502 把播放掐死**：
+            // 仍把原始地址按直链下发给客户端去试（不少站原始地址本身可播，
+            // 或解析接口只是偶发超时），msg 带原因供客户端提示 / 重试。
+            error_log('[qxys] 解析失败回退直链 source=' . $source . ' : ' . $result['msg']);
+            Json::ok([
+                'url' => $url,
+                'ua' => $ua,
+                'mode' => 'direct',
+                'source' => $source,
+                'parse_error' => $result['msg'],
+            ], '解析失败，已回退直链：' . $result['msg']);
             return;
         }
         Json::ok([

@@ -266,7 +266,9 @@ def main():
                'cupertino_icons', 'flutter_localizations',
                'flutter_lints', 'package_info_plus',
                'assets',  # flutter: 下的资源清单，不是依赖
-               'screen_brightness_android'}
+               'screen_brightness_android',
+               # 分享功能依赖（纯 Dart 加密 / 二维码 / 安卓扫码），非 UI 特效包
+               'crypto', 'qr_flutter', 'mobile_scanner'}
     extra = [d for d in deps if d not in allowed]
     ok(not extra, f'pubspec 零新增 UI/特效依赖（多出 {extra}）')
     ok('hux' not in pub and 'shadcn' not in pub and

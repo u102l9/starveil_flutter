@@ -209,6 +209,47 @@ ck('videoPlayerConfiguration' in dp and 'videoPlayerConfiguration' in pp,
 ck('_nextUrls[nid]' in dp and '_preloadNextEpisode(gi, ei)' in dp,
    '详情页缺下一集地址预解析命中')
 
+# ⑨ 解析回退 / 分享口令 / 二维码 / 外部拉起 回归
+parser_php = r('server/qxysapi/src/Service/Parser.php')
+vc_php = r('server/qxysapi/src/Controller/VodController.php')
+mf = r('ci/android/app/src/main/AndroidManifest.xml')
+kt = r('ci/android/app/src/main/kotlin/com/qxys/fs/MainActivity.kt')
+sc = r('lib/core/share/share_code.dart')
+sn = r('lib/core/share/share_navigator.dart')
+ss = r('lib/shared/share_sheet.dart')
+cmd = r('lib/features/command_page.dart')
+scan = r('lib/features/scan_page.dart')
+ck('looksLikeUrl' in parser_php and 'pickUrl' in parser_php,
+   '解析接口未兼容纯文本直链 / 多结构 JSON')
+ck("'parse_error' => $result['msg']" in vc_php and
+   "'url' => $url" in vc_php,
+   '解析失败未回退直链（会直接显示解析失败）')
+ck("mode: widget.mode == 'parse' ? 'parse' : ''" in pp,
+   '播放页仍用默认 direct 覆盖后台解析线路配置')
+ck("parseError = e.message" in pp, '解析异常未回退 playUrl 直链')
+ck('android:scheme="qxys"' in mf and 'share.html' in mf,
+   '安卓 manifest 缺深链 / 二维码链接过滤器')
+ck('consumeIntentLink' in kt and 'sharePng' in kt and 'onNewIntent' in kt,
+   '原生桥缺 intent 链接读取或海报系统分享')
+ck('base64UrlEncode' in sc and 'QXYS1.' in sc and
+   'qxysLink' in sc and 'webLink' in sc and 'fromText' in sc,
+   '分享码加密 / 三类入口链接 / 文本识别不全')
+ck('captureExternal' in sn and 'Clipboard.getData' in sn and
+   "path: '/command'" in app and "path: '/scan'" in app,
+   '剪贴板 / 外部拉起 / 口令页与扫码页路由不全')
+ck('QrImageView' in ss and 'poster_$template' in ss and
+   'showPosterPreview' in ss, '海报二维码 / 3 套模板 / 导出分享不全')
+ck("title: '口令'" in cmd and "title: '口令'" in user,
+   '我的页口令入口缺失')
+ck('MobileScanner(' in scan and 'ShareNavigator.openText' in scan,
+   '软件内扫码进入房间缺失')
+ck('qxys://open?c=' in r('server/share.html'),
+   '介绍页缺拉起 App 按钮')
+ck('showQr: true' in r('lib/features/watch_together/watch_room_page.dart'),
+   '一起看房间缺二维码邀请')
+ck('_openShare()' in dp and '_openShare' in pp,
+   '详情页 / 播放页分享面板入口不全')
+
 print(f'功能自检｜硬问题 {len(errors)}')
 for e in errors[:30]:
     print('  FAIL ', e)

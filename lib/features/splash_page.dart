@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../core/platform/capabilities.dart';
+import '../core/share/share_code.dart';
+import '../core/share/share_navigator.dart';
 import '../state/app_state.dart';
 
 /// 开屏：只展示品牌开屏图，按数据就绪情况进首页。
@@ -36,7 +38,14 @@ class _SplashPageState extends State<SplashPage> {
       if (context.read<AppState>().preloadDone) break;
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
-    if (mounted) context.go('/shell');
+    if (!mounted) return;
+    // 口令 / 二维码 / 外部拉起带来的目标页：开屏结束后直接进指定页面
+    final dynamic target = context.read<AppState>().takePendingShare();
+    if (target != null) {
+      ShareNavigator.openTarget(context, target as ShareTarget);
+    } else {
+      context.go('/shell');
+    }
   }
 
   @override

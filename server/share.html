@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>旗星影视 · 好友分享</title>
+<style>
+  :root { --bg:#EFE7D8; --brown:#7A2E2E; --gold:#A8802B; --red:#DB110A; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--brown);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+  .page { max-width:520px; margin:0 auto; padding:48px 24px 40px; text-align:center; }
+  .logo { width:112px; height:112px; margin:0 auto 24px; border:5px solid var(--brown);
+    border-radius:22px; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 2px 0 var(--gold) inset, 0 -2px 0 var(--gold) inset; }
+  .star { color:var(--red); font-size:66px; line-height:1; }
+  h1 { font-size:26px; letter-spacing:5px; margin:0 0 10px; font-weight:700; }
+  .slogan { font-size:14px; letter-spacing:3px; opacity:.7; margin-bottom:34px; }
+  .card { background:rgba(255,255,255,.55); border:1px solid rgba(122,46,46,.25);
+    border-radius:18px; padding:24px 20px; margin-bottom:26px; }
+  .card h2 { font-size:17px; margin:0 0 10px; font-weight:600; }
+  .card p { font-size:13.5px; line-height:1.9; opacity:.8; margin:0; }
+  .btn { display:block; width:100%; border:0; border-radius:14px; padding:16px;
+    font-size:16px; font-weight:600; letter-spacing:1px; cursor:pointer; margin-bottom:12px; }
+  .primary { background:var(--brown); color:#F7F1E4; }
+  .secondary { background:transparent; color:var(--brown); border:1.5px solid var(--brown); }
+  .tip { font-size:12px; line-height:1.8; opacity:.62; margin-top:18px; }
+  .code { word-break:break-all; font-size:11px; opacity:.5; margin-top:14px; }
+  .line { height:3px; width:120px; background:var(--gold); border-radius:2px; margin:22px auto; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="logo"><div class="star">★</div></div>
+  <h1>旗星影视</h1>
+  <div class="slogan">好片，随时开场</div>
+  <div class="card">
+    <h2>好友给你分享了一部好片</h2>
+    <p>点下方按钮即可拉起旗星影视，<br>直接进入对应的影片或一起看房间。<br>还没安装？复制口令，安装后打开 App 会自动直达。</p>
+  </div>
+  <button class="btn primary" id="openApp">进入 APP 打开</button>
+  <button class="btn secondary" id="copyCode">复制分享口令</button>
+  <div class="line"></div>
+  <div class="tip" id="tip">若按钮没反应，请确认已安装「旗星影视」；<br>也可以复制口令后打开 App，会自动识别进入页面。</div>
+  <div class="code" id="codeBox"></div>
+</div>
+<script>
+  var params = new URLSearchParams(location.search);
+  var c = params.get('c') || '';
+  var deepLink = 'qxys://open?c=' + encodeURIComponent(c);
+  var command = c ? ('【旗星影视】复制这段口令，打开旗星影视即可直达\n⟪' + c + '⟫') : '';
+  document.getElementById('codeBox').textContent = c ? ('分享码 ' + c.slice(0, 18) + '…') : '';
+  if (!c) {
+    document.getElementById('tip').textContent = '链接里没有分享码，请重新扫码或向好友索要完整链接。';
+    document.getElementById('openApp').disabled = true;
+    document.getElementById('copyCode').disabled = true;
+  }
+  document.getElementById('openApp').onclick = function () {
+    if (!c) return;
+    location.href = deepLink;
+    setTimeout(function () {
+      document.getElementById('tip').innerHTML = '没有拉起 App？可先复制口令，再打开旗星影视自动识别。';
+    }, 1200);
+  };
+  document.getElementById('copyCode').onclick = function () {
+    if (!command) return;
+    function done() {
+      var b = document.getElementById('copyCode');
+      b.textContent = '已复制，打开旗星影视即可直达';
+      setTimeout(function () { b.textContent = '复制分享口令'; }, 2400);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(command).then(done, fallback);
+    } else { fallback(); }
+    function fallback() {
+      var t = document.createElement('textarea');
+      t.value = command; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      document.body.removeChild(t);
+    }
+  };
+</script>
+</body>
+</html>

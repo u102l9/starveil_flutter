@@ -7,9 +7,11 @@ import 'package:provider/provider.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_response.dart';
 import '../core/platform/capabilities.dart';
+import '../core/share/share_code.dart';
 import '../models/entities.dart';
 import '../shared/player_seek_gesture.dart';
 import '../shared/responsive.dart';
+import '../shared/share_sheet.dart';
 import '../shared/video_loading.dart';
 import '../shared/video_preload.dart';
 import '../shared/widgets.dart';
@@ -225,14 +227,18 @@ class _PlayerPageState extends State<PlayerPage>
 
   Future<_Resolved> _resolve() async {
     final api = context.read<AppState>().api;
+    String parseError = '';
     if (api != null && widget.vodId > 0 && widget.nid > 0) {
       try {
+        // mode 留空让后端按「播放线路」里配的 direct/parse 决定：
+        // 以前默认传 direct，把后台配置的解析线路强制覆盖成直链，
+        // 解析接口根本没被调用，需要解析的线路就播不了。
         final env = await api.parsePlay(
           vodId: widget.vodId,
           sid: widget.sid,
           nid: widget.nid,
           source: widget.sourceKey,
-          mode: _mode,
+          mode: widget.mode == 'parse' ? 'parse' : '',
         );
         final Map<String, dynamic> d = asMap(env.payload);
         final String u = (d['url'] ?? '').toString().trim();
@@ -248,16 +254,12 @@ class _PlayerPageState extends State<PlayerPage>
         return _Resolved('', widget.ua, _mode,
             env.msg.isEmpty ? '暂时无法获取播放地址' : env.msg);
       } on ApiException catch (e) {
-        // 老后端没有 v1.vod/parse 会回 404「接口不存在」：不报错，继续走下面的
-        // playUrl / 详情地址回退，老站点照样能播。
-        final bool oldBackend =
-            e.code == 404 && e.message.contains('接口不存在');
-        if (!oldBackend) {
-          // 解析接口失败 / 未解锁 / 参数不全：把后端 msg 原样带给用户
-          return _Resolved('', widget.ua, _mode, e.message);
-        }
+        // 解析接口失败 / 老后端没有 parse / 未解锁：不直接显示「解析失败」，
+        // 继续走下面的 playUrl 拿原始地址按直链试播（后端解析失败也会
+        // 回退直链下发），全失败时才把可读原因带出去。
+        parseError = e.message;
       } catch (_) {
-        // 网络异常：同样走回退
+        parseError = '解析接口暂时不可用';
       }
     }
     if (api != null && widget.vodId > 0 && widget.nid > 0) {
@@ -268,8 +270,11 @@ class _PlayerPageState extends State<PlayerPage>
       } catch (_) {}
     }
     final String fallback = widget.url.trim();
-    return _Resolved(fallback, widget.ua, 'direct',
-        fallback.isEmpty ? '这一集暂时没有可用的播放地址' : '');
+    if (fallback.isNotEmpty) {
+      return _Resolved(fallback, widget.ua, 'direct', '');
+    }
+    return _Resolved('', widget.ua, 'direct',
+        parseError.isNotEmpty ? parseError : '这一集暂时没有可用的播放地址');
   }
 
   void _reload() {
@@ -286,6 +291,64 @@ class _PlayerPageState extends State<PlayerPage>
       _player.setRate(r);
       if (mounted) setState(() => _rate = r);
     } catch (_) {}
+  }
+
+  /// 分享面板：拉取详情拿到线路 / 剧集列表，面板里可任选线路与集数分享。
+  Future<void> _openShare() async {
+    final QixingApi? api = context.read<AppState>().api;
+    List<PlayGroup> groups = <PlayGroup>[];
+    String pic = '';
+    if (api != null && widget.vodId > 0) {
+      try {
+        final ApiEnvelope env = await api.vodDetail(widget.vodId);
+        final Map<String, dynamic> d = asMap(env.payload);
+        pic = (d['vod_pic'] ?? '').toString();
+        groups = PlayGroup.fromApi(d['vod_play_list']);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    int gi = 0;
+    int ei = 0;
+    for (int i = 0; i < groups.length; i++) {
+      if (groups[i].sid == widget.sid) {
+        gi = i;
+        for (int j = 0; j < groups[i].episodes.length; j++) {
+          if (groups[i].episodes[j].nid == widget.nid) {
+            ei = j;
+            break;
+          }
+        }
+        break;
+      }
+    }
+    String sourceName = widget.sourceName;
+    String sourceKey = widget.sourceKey;
+    String epName = '';
+    if (groups.isNotEmpty && gi < groups.length) {
+      final PlayGroup g = groups[gi];
+      sourceName = g.label;
+      sourceKey = g.sourceKey.isNotEmpty ? g.sourceKey : g.from;
+      if (ei < g.episodes.length) epName = g.episodes[ei].name;
+    }
+    showShareSheet(
+      context,
+      target: ShareTarget(
+        type: ShareTarget.player,
+        vodId: widget.vodId,
+        sid: widget.sid,
+        nid: widget.nid,
+        gi: gi,
+        ei: ei,
+        sourceKey: sourceKey,
+        sourceName: sourceName,
+        epName: epName,
+        name: widget.title,
+        pic: pic,
+      ),
+      groups: groups.isEmpty ? null : groups,
+      gi: gi,
+      ei: ei,
+    );
   }
 
   Future<void> _loadDanmaku() async {
@@ -315,6 +378,9 @@ class _PlayerPageState extends State<PlayerPage>
           title: widget.title,
           showBack: true,
           actions: <Widget>[
+            // 分享：口令 / 海报 / 可选线路与剧集（仅安卓）
+            if (Capabilities.isAndroid && widget.vodId > 0)
+              BarIcon(icon: Icons.share_outlined, onTap: _openShare),
             // 从老入口误进直接播放页时，一键回到有播放源/选集/猜你喜欢的详情页。
             if (widget.vodId > 0)
               BarIcon(

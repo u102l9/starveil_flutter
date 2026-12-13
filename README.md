@@ -10,6 +10,7 @@ lib/                          Flutter 全部页面与网络层
 ci/                           构建脚本、内置正式签名、Android 资源模板与双端图标
 installer.iss                 Windows 安装包脚本（Inno Setup）
 docs/preload_cache.md        数据缓存与冷启动聚合预加载契约
+docs/sharing.md              解析回退 / 分享口令 / 二维码 / 海报分享契约
 server/qxysapi/               旗星后端插件源码（部署到站点 addons/qxysapi/）
 server/icciu_api.php          站点根入口（部署到站点根目录）
 pubspec.yaml / analysis_options.yaml
@@ -38,6 +39,15 @@ flutter build windows --release   # Windows 上
 
 冷启动不再做地址探测：地址写死在 `AppConfig.baseUrl`（明确 `http://`）。
 先在开屏图期间检查 `config` 缓存是否过期（24h）：未过期直接展示本地各页缓存，过期则调一次 `v1.main/preload` 聚合接口拿回全站数据并按页写入缓存；用户单页刷新走各自单接口、只更新那一页缓存。开屏数据就绪 1.5s 进首页、未就绪最长 6s；过期有旧缓存时后台静默更新下次生效，首次安装显示加载动画且不设超时、自动重试直到成功。「我的」页数据不缓存，缓存放 App 私有内部目录，头像图片单独落盘，详见 `docs/preload_cache.md`。
+
+## 解析与分享
+
+配置了解析接口的线路现在由后端按线路配置走解析（客户端不再用默认 direct
+覆盖），解析接口返回纯文本 / 多结构 JSON 都能兼容，失败回退直链再试。
+口令（`qxys://`）、二维码（站点根 `share.html` 介绍页）、外部拉起、剪贴板、
+软件内扫码共用一份加密分享码，可直达详情页 / 播放页 / 一起看房间；
+详情页与播放页分享时可选线路剧集，还能选 3 套内置海报模板生成图片分享。
+exe 端只保留「我的 → 口令」粘贴进入。详见 `docs/sharing.md`。
 
 ## 身份与包名
 

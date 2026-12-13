@@ -71,7 +71,7 @@ Future<String> resolveNextEpisodeUrl(
       sid: sid,
       nid: next,
       source: sourceKey,
-      mode: mode,
+      mode: mode == 'parse' ? 'parse' : '',
     );
     final String u = (asMap(env.payload)['url'] ?? '').toString().trim();
     if (u.isNotEmpty) return u;

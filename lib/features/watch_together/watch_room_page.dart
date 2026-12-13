@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../core/platform/capabilities.dart';
+import '../../core/share/share_code.dart';
 import '../../shared/responsive.dart';
+import '../../shared/share_sheet.dart';
 import '../../shared/widgets.dart';
 import '../../theme.dart';
 import 'room_client.dart';
@@ -128,6 +131,32 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
     return '$mm:$ss v${_session.anchor?.ver ?? 0}';
   }
 
+  /// 一起看邀请：二维码（浏览器扫码→介绍页→拉起 App 进房间）、口令、海报分享。
+  void _openInvite(WatchSession s) {
+    final Map<String, dynamic> m = s.media;
+    showShareSheet(
+      context,
+      target: ShareTarget(
+        type: ShareTarget.watch,
+        roomCode: s.code,
+        vodId: m['vod_id'] is int
+            ? m['vod_id'] as int
+            : int.tryParse('${m['vod_id'] ?? 0}') ?? 0,
+        name: (m['vod_name'] ?? '').toString(),
+        pic: (m['vod_pic'] ?? '').toString(),
+        sourceName: (m['source_name'] ?? '').toString(),
+        epName: (m['ep_name'] ?? '').toString(),
+        sid: m['sid'] is int
+            ? m['sid'] as int
+            : int.tryParse('${m['sid'] ?? 1}') ?? 1,
+        nid: m['nid'] is int
+            ? m['nid'] as int
+            : int.tryParse('${m['nid'] ?? 1}') ?? 1,
+      ),
+      showQr: true,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final WatchSession s = _session;
@@ -169,6 +198,11 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
         title: '一起看 · ${s.code}',
         showBack: true,
         actions: <Widget>[
+          // 二维码邀请 / 口令 / 海报分享（仅安卓）
+          if (Capabilities.isAndroid)
+            BarIcon(
+                icon: Icons.qr_code_rounded,
+                onTap: () => _openInvite(s)),
           BarIcon(
               icon: Icons.copy_all_rounded,
               onTap: () async {

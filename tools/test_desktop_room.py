@@ -85,6 +85,9 @@ def main():
 
     clicks = []
     for f in sorted((ROOT / 'lib').rglob('*.dart')):
+        # 分享码直达播放页是产品要求的例外：除此之外所有影片点击仍走详情页
+        if f.relative_to(ROOT).as_posix() == 'lib/core/share/share_navigator.dart':
+            continue
         for line in f.read_text(encoding='utf-8').splitlines():
             clicks += re.findall(r"push\('([^']+)'", line)
             clicks += re.findall(r"go\('([^']+)'", line)

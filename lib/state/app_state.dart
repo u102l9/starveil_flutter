@@ -5,6 +5,7 @@ import '../core/config/app_config.dart';
 import '../core/config/endpoint.dart';
 import '../core/config/play_source.dart';
 import '../core/network/api_client.dart';
+import '../core/share/share_code.dart';
 import '../core/network/api_response.dart';
 
 enum BootStatus { loading, ready, failed }
@@ -52,6 +53,14 @@ class AppState extends ChangeNotifier {
   /// init() 代号：retry() 会自增，让上一轮的后台重试循环自行退出，
   /// 避免多个预加载任务同时写缓存。
   int _generation = 0;
+
+  /// 冷启动由外部链接 / 剪贴板口令带进来的目标页，开屏结束后消费。
+  ShareTarget? pendingShare;
+  ShareTarget? takePendingShare() {
+    final ShareTarget? t = pendingShare;
+    pendingShare = null;
+    return t;
+  }
 
   /// 登录态版本号。任何登录/登出/资料变化都自增，页面据此重建。
   int authVersion = 0;

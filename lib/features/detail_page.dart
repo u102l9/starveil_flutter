@@ -11,6 +11,8 @@ import '../core/network/api_response.dart';
 import '../core/platform/capabilities.dart';
 import '../models/entities.dart';
 import '../shared/player_seek_gesture.dart';
+import '../core/share/share_code.dart';
+import '../shared/share_sheet.dart';
 import '../shared/video_preload.dart';
 import '../shared/responsive.dart';
 import '../shared/video_loading.dart';
@@ -427,6 +429,45 @@ class _MovieBodyState extends State<_MovieBody>
     } else if (ws != null && ws.inRoom) {
       ws.requestSync();
     }
+  }
+
+  /// 分享面板：口令 / 海报 / 可选线路与剧集 / 直达详情页或播放页。
+  void _openShare() async {
+    // Windows exe 端只保留「复制片名」；分享面板 / 海报 / 二维码仅安卓。
+    if (!Capabilities.isAndroid) {
+      await Clipboard.setData(ClipboardData(text: _vod.name));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('片名已复制')));
+      }
+      return;
+    }
+    if (_groups.isEmpty) return;
+    final PlayGroup g = _groups[_gi.clamp(0, _groups.length - 1)];
+    final int ei = _ei.clamp(0, g.episodes.length - 1);
+    final PlayEpisode e = g.episodes.isEmpty
+        ? PlayEpisode('', '')
+        : g.episodes[ei];
+    showShareSheet(
+      context,
+      target: ShareTarget(
+        type: ShareTarget.detail,
+        vodId: widget.vodId,
+        sid: _sid,
+        nid: _nid,
+        gi: _gi,
+        ei: _ei,
+        sourceKey: g.sourceKey.isNotEmpty ? g.sourceKey : g.from,
+        sourceName: g.label,
+        epName: e.name,
+        name: _vod.name,
+        pic: _vod.pic,
+      ),
+      groups: _groups,
+      gi: _gi,
+      ei: _ei,
+      subtitle: _classOf(),
+    );
   }
 
   /// 错误文案不暴露播放方式，只说结果。
@@ -1290,13 +1331,7 @@ class _MovieBodyState extends State<_MovieBody>
               () => _toggleFav(faved),
               active: faved,
             ),
-            _Action(Icons.share_outlined, '分享', () async {
-              await Clipboard.setData(ClipboardData(text: _vod.name));
-              if (mounted) {
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text('片名已复制')));
-              }
-            }),
+            _Action(Icons.share_outlined, '分享', () => _openShare()),
             _Action(Icons.group_outlined, '一起看', _createWatchRoom),
             _Action(
                 Icons.alarm_outlined,

@@ -39,10 +39,27 @@ final class Parser
             return self::bad('解析接口请求失败：' . $err);
         }
         $raw = trim($raw);
+        // 解析站常在 JSON 前带 BOM / UTF-8 BOM / 回显文字
+        $raw = preg_replace('/^\xEF\xBB\xBF/', '', $raw) ?? $raw;
+        $raw = trim($raw);
         if ($raw === '') {
             return self::bad('解析接口返回空内容');
         }
-        // 有些解析站会在 JSON 前面带 BOM / 回显，截取第一个 { 开始的部分
+
+        // ① 纯文本直链：很多解析接口直接回一行 m3u8 / mp4，不套 JSON。
+        //    以前这里只会 json_decode，纯文本一律「返回的不是 JSON」→ 播不了。
+        if (self::looksLikeUrl($raw)) {
+            return ['ok' => true, 'url' => $raw, 'msg' => '解析成功'];
+        }
+        // 纯文本里夹着一行地址（jsonp 回显 / 多行文本）：逐行找可播地址
+        foreach (preg_split('/\r?\n/', $raw) ?: [] as $line) {
+            $line = trim($line, " \t\r\n,;\"'");
+            if (self::looksLikeUrl($line)) {
+                return ['ok' => true, 'url' => $line, 'msg' => '解析成功'];
+            }
+        }
+
+        // ② JSON：有些站在 { 前带 BOM / 回显，截取第一个 { 开始的部分
         $i = strpos($raw, '{');
         if ($i !== false) {
             $raw = substr($raw, $i);
@@ -51,13 +68,43 @@ final class Parser
         if (!is_array($data)) {
             return self::bad('解析接口返回的不是 JSON');
         }
-        $code = (int)($data['code'] ?? -1);
-        $parsed = trim((string)($data['url'] ?? $data['data'] ?? ''));
-        if ($code !== 200 || $parsed === '') {
-            $msg = trim((string)($data['msg'] ?? $data['message'] ?? ''));
-            return self::bad($msg === '' ? '解析失败（code=' . $code . '）' : $msg);
+        // 兼容常见变体：code=200 / success / "200"；url 放在 url / data.url / data / m3u8 / playurl
+        $codeRaw = $data['code'] ?? $data['status'] ?? null;
+        $okCode = $codeRaw === null
+            || in_array((string)$codeRaw, ['200', '0', '1', 'true', 'success', 'ok'], true);
+        $parsed = self::pickUrl($data);
+        if (!$okCode || $parsed === '') {
+            $msg = trim((string)($data['msg'] ?? $data['message'] ?? $data['error'] ?? ''));
+            return self::bad($msg === '' ? '解析失败（code=' . (string)$codeRaw . '）' : $msg);
         }
         return ['ok' => true, 'url' => $parsed, 'msg' => '解析成功'];
+    }
+
+    /** 从常见 JSON 结构里挑出可播地址。 */
+    private static function pickUrl(array $data): string
+    {
+        $candidates = [$data['url'] ?? null, $data['playurl'] ?? null,
+            $data['m3u8'] ?? null, $data['data'] ?? null];
+        foreach ($candidates as $c) {
+            if (is_array($c)) {
+                $c = $c['url'] ?? $c['playurl'] ?? $c['m3u8'] ?? null;
+            }
+            if (is_string($c) && self::looksLikeUrl(trim($c))) {
+                return trim($c);
+            }
+        }
+        return '';
+    }
+
+    /** 可播地址：http(s) 直链 / m3u8 / mp4，或相对路径交给调用方拼。 */
+    private static function looksLikeUrl(string $v): bool
+    {
+        $v = trim($v);
+        if ($v === '' || strlen($v) > 2048 || strpbrk($v, "\r\n") !== false) {
+            return false;
+        }
+        return (bool)preg_match('#^(https?:)?//#i', $v)
+            || (bool)preg_match('#\.(m3u8|mp4|flv|ts)(\?|$)#i', $v);
     }
 
     /** @return array{ok:bool,url:string,msg:string} */

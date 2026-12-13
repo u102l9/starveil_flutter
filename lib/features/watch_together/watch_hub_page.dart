@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/config/app_prefs.dart';
+import '../../core/platform/capabilities.dart';
 import '../../core/config/play_source.dart';
 import '../../core/network/api_paths.dart';
 import '../../core/network/api_response.dart';
@@ -267,7 +268,16 @@ class _WatchHubPageState extends State<WatchHubPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: BrandTopBar(title: '一起看', showBack: true),
+        appBar: BrandTopBar(
+          title: '一起看',
+          showBack: true,
+          actions: <Widget>[
+            if (Capabilities.isAndroid)
+              BarIcon(
+                  icon: Icons.qr_code_scanner_rounded,
+                  onTap: () => context.push('/scan')),
+          ],
+        ),
         body: AmbientBackdrop(child: ListView(
           padding: const EdgeInsets.only(bottom: 30),
           children: <Widget>[
