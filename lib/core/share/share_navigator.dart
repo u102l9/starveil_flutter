@@ -1,3 +1,4 @@
+import '../navigation/player_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -114,21 +115,16 @@ class ShareNavigator {
         return;
       }
       if (t.vodId <= 0) return;
-      if (t.type == ShareTarget.player) {
-        context.go('/player', extra: <String, dynamic>{
-          'url': '',
-          'title': t.name,
-          'vodId': t.vodId,
-          'sid': t.sid,
-          'nid': t.nid,
-          'sourceKey': t.sourceKey,
-          'sourceName': t.sourceName,
-          'ua': '',
-          'parseApi': '',
-        });
-      } else {
-        context.go('/detail/${t.vodId}');
-      }
+      // 口令 / 二维码 / 外部拉起一律直达播放页。
+      PlayerEntry.replace(
+        context,
+        vodId: t.vodId,
+        title: t.name,
+        sid: t.sid,
+        nid: t.nid,
+        sourceKey: t.sourceKey,
+        sourceName: t.sourceName,
+      );
     });
   }
 

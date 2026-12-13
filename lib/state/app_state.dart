@@ -66,8 +66,8 @@ class AppState extends ChangeNotifier {
   int authVersion = 0;
   Map<String, dynamic>? _user;
 
-  /// 已收藏的 vod_id 集合。详情页与收藏列表共用这一份：
-  /// 在列表里删掉一部片，返回详情页时按钮立刻变回「收藏」。
+  /// 已收藏的 vod_id 集合。播放页与收藏列表共用这一份：
+  /// 在列表里删掉一部片，返回播放页时按钮立刻变回「收藏」。
   final Set<int> _favIds = <int>{};
   bool isFav(int vodId) => _favIds.contains(vodId);
   void setFav(int vodId, bool value) {

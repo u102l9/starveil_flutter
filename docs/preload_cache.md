@@ -120,10 +120,9 @@ data: {
   `PlayerConfiguration(bufferSize: 96MB)`，把 libmpv 的 demuxer cache
   从默认 32MB 提上去；播放当前位置时会持续把**后面的 HLS 切片**预读进缓存。
 - 进播放页拿到地址即 `open(..., play: true)` 起播，不等用户再点播放；
-  详情页与独立播放页共用 `openVideo()`（UA 透传 + 版本兜底）。
-- 详情页起播后由 `_preloadNextEpisode()` 后台预解析**下一集**地址
-  （`resolveNextEpisodeUrl`，只解析不播放、不改播放列表），按 nid 缓存；
-  用户点下一集时直接命中 `_nextUrls` 起播，省掉一次解析接口往返。
+  播放统一走 `openVideo()`（UA 透传 + 版本兜底）。
+- 选集 / 换线路在播放页内的「选集 / 线路」面板里完成，切集后重新走一次
+  服务器解析起播；影片信息与猜你喜欢也在同一块面板里。
 
 ## 双端开屏图
 

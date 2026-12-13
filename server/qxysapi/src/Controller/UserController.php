@@ -84,8 +84,8 @@ final class UserController extends BaseController
     /**
      * GET v1.user/favCheck?vod_id=xxx —— 单个影片是否已收藏。
      *
-     * 详情页拿它决定收藏按钮画实心还是空心。不强制登录：游客 / 未登录
-     * 直接回 false，避免详情页每次进来都吃一个 401。
+     * 播放页拿它决定收藏按钮画实心还是空心。不强制登录：游客 / 未登录
+     * 直接回 false，避免播放页每次进来都吃一个 401。
      */
     public function getFavCheck(): void
     {
@@ -99,7 +99,7 @@ final class UserController extends BaseController
                     ->where('vod_id', $vodId)
                     ->find();
             } catch (\Throwable $e) {
-                // 表异常时当未收藏，不让详情页报错
+                // 表异常时当未收藏，不让播放页报错
             }
         }
         Json::ok(['vod_id' => $vodId, 'is_fav' => $fav]);
@@ -338,7 +338,7 @@ final class UserController extends BaseController
             // LEFT JOIN：短剧与外部片源的 vod_id 不保证在 mac_vod 里，INNER JOIN
             // 会把它们的观看记录整条丢掉。片名/封面优先用写入时落库的那份。
             ->join(Installer::prefix() . 'vod w', 'w.vod_id = v.vod_id', 'LEFT')
-            // 带类型名：客户端据此分流（短剧 → 竖屏播放器，普通影片 → 详情页）
+            // 带类型名：客户端据此分流（短剧 → 竖屏播放器，普通影片 → 播放页）
             ->join(Installer::prefix() . 'type t', 't.type_id = w.type_id', 'LEFT')
             ->where('v.user_id', (int)$user['user_id'])
             ->field(

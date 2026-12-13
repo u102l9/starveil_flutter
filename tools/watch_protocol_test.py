@@ -336,7 +336,7 @@ class MiniClient:
 
 
 def sync_decision(diff):
-    """复刻 detail_page._applyWatchSync 的分级策略。"""
+    """复刻一起看房间播放器的同步分级策略。"""
     if abs(diff) < 0.3:
         return "none"
     if abs(diff) <= 1.5:

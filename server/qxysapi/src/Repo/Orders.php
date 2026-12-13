@@ -145,7 +145,7 @@ final class Orders
      * `whole` = 存在「整剧单」：`episode_number = 0` 的老单；加列之前建的库上所有单都是整剧单。
      * `episodes` = 逐集购买的集号（去重、升序无保证）。
      *
-     * 详情页要一次判完整部剧，逐集调 [hasPaidEpisode] 就是每集一条 SQL——短剧动辄上百集。
+     * 播放页要一次判完整部剧，逐集调 [hasPaidEpisode] 就是每集一条 SQL——短剧动辄上百集。
      * 口径与 [hasPaidEpisode] 逐字一致，只是把 IN 拆成"自己在内存里比"。
      *
      * @return array{whole:bool,episodes:array<int,int>}

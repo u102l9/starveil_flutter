@@ -1,3 +1,4 @@
+import '../core/navigation/player_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -468,7 +469,9 @@ class _BrowsePageState extends State<BrowsePage> {
           vod: items[i],
           origin: origin,
           onTap: () {
-            if (items[i].id > 0) c.push('/detail/${items[i].id}');
+            if (items[i].id > 0) {
+              PlayerEntry.push(c, vodId: items[i].id, title: items[i].name);
+            }
           },
         );
       },
@@ -571,7 +574,10 @@ class _BrowsePageState extends State<BrowsePage> {
                     vod: list[j],
                     origin: origin,
                     onTap: () {
-                      if (list[j].id > 0) c.push('/detail/${list[j].id}');
+                      if (list[j].id > 0) {
+                        PlayerEntry.push(c,
+                            vodId: list[j].id, title: list[j].name);
+                      }
                     },
                   ),
                 ),

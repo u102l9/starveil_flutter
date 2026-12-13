@@ -417,7 +417,7 @@ final class Vods
      *
      * 只问「会员 / 整剧单」，**绝不带集号**。集号在这条路上曾经是 0，而
      * `Orders::hasPaidEpisode(..., 0)` 在集号为 0 时不过滤集号：买过任意一集的人被当成
-     * 整剧已购，详情页因此放行、`play_locked = 0`、全剧地址 exper = 0 下发；同一用户走
+     * 整剧已购，播放页因此放行、`play_locked = 0`、全剧地址 exper = 0 下发；同一用户走
      * `v1.vod/playUrl` 却按集被拦。两个接口互相矛盾，等于用一集的价钱送掉整部剧。
      * 现在集号 0 只走 `Playback::trySeeWholeDrama()` 的整剧口径。
      *
@@ -434,7 +434,7 @@ final class Vods
      * 只是 exper = 0。
      *
      * 放行判定只用**一套真相**：`Service\Playback`。它与 `v1.user/checkVodTrySee`
-     * 下发给客户端的是同一个函数——详情页说"整剧要解锁"，这里就必须锁；"某一集买过没有"
+     * 下发给客户端的是同一个函数——播放页说"整剧要解锁"，这里就必须锁；"某一集买过没有"
      * 交给 [playSources] 按 nid 判，那里用的是 `Playback::unlockedEpisodes()`，
      * 与 `v1.vod/playUrl` 的集号判定同源。关掉付费墙时 `trySee()` 恒返回 status=0，直接放行。
      *
@@ -716,7 +716,7 @@ final class Vods
      *
      * **地址逐集判**，不按整剧一刀切：单集购买与单集广告解锁只放开那一集，其余照旧
      * 锁着或只给试看。判定与 `v1.vod/playUrl` 同源（`Playback::unlockedEpisodes()`），
-     * 所以同一个 nid 在详情页与播放接口的结论一致；整剧已放行时不逐集再查。
+     * 所以同一个 nid 在播放页与播放接口的结论一致；整剧已放行时不逐集再查。
      *
      * 每集单独签名：`us` 逐集不同；`self` 模式的 `nid` 也逐集不同，所以同目录下的相邻集
      * 即使共用 Dir 也不能互相顶用。
@@ -811,7 +811,7 @@ final class Vods
      * 这一批集号里哪些对当前用户已解锁（一次批量判定，别每集一条 SQL）。
      *
      * 整剧已放行（`free`）、未登录、或没有集号时返回空数组，调用方按整剧口径原样处理——
-     * 少掉这条短路，每个已放行的详情页都会多两条批量查询。
+     * 少掉这条短路，每个已放行的播放页都会多两条批量查询。
      *
      * @param array<int,array{sid:int,from:string,urls:array<int,array{nid:int,name:string,url:string}>}> $groups
      * @return array<int,bool>

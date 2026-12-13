@@ -14,7 +14,6 @@ use Qxys\Api\Installer;
 use Qxys\Api\Service\AppMeta;
 use Qxys\Api\Repo\Push;
 use Qxys\Api\Support\AdReward;
-use Qxys\Api\Support\DetailFlags;
 use Qxys\Api\Support\MacPay;
 use Qxys\Api\Support\Media;
 use Qxys\Api\Support\PlaySourceConfig;
@@ -77,8 +76,6 @@ final class Startup
             'app_home_ads' => Setting::get('app_home_ads', '0'),
             'vip_close_ad' => Setting::get('vip_close_ad', '0'),
             'app_play_recommend' => Setting::get('app_play_recommend', '1'),
-            // 进详情页是否直接起播；老站点没有这个键时默认开启（保持上一版行为）
-            'app_detail_autoplay' => Setting::get('app_detail_autoplay', '1'),
             'app_user_adurl' => Setting::get('app_user_adurl', ''),
             // 只认 vip_purchase：会员关闭时一并下发 0，避免客户端还显示套餐区
             'vip_purchase' => Setting::int('member_enabled', 1) === 1
@@ -175,8 +172,6 @@ final class Startup
                 'xunfei_appid' => self::slot(Setting::get('xunfei_appid', '')),
             ], $this->userId),
             // 播放器广告：暂停图 / 角标 / 历史入口数据，后台「播放器广告」页维护
-            // 详情页三个开关，后台「运营设置 → 详情页」维护
-            'detail_sections' => DetailFlags::all(),
             // 推送条数：客户端按 >0 冒红点。与 v1.main/push 同口径（当前用户未读数），
             // 否则列表读完以后启动配置里的红点还在：两处红点各算各的。
             'push' => (new Push())->unreadCount((int)$this->userId),

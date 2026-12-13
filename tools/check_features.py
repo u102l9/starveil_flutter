@@ -29,7 +29,6 @@ client = r('lib/features/watch_together/room_client.dart')
 hub = r('lib/features/watch_together/watch_hub_page.dart')
 room = r('lib/features/watch_together/watch_room_page.dart')
 rp = r('lib/features/watch_together/room_player.dart')
-dp = r('lib/features/detail_page.dart')
 pp = r('lib/features/player_page.dart')
 prefs = r('lib/core/config/app_prefs.dart')
 paths = r('lib/core/network/api_paths.dart')
@@ -104,26 +103,22 @@ ck('showBack: true' in tp and 'showBack: true' in pp,
    '签到页 / 播放页缺返回键')
 
 # ⑤ 播放器：单击显隐 / 双击暂停 / 自动隐藏 / 后台恢复 / 进度
-for f, label in ((dp, '详情页'), (pp, '播放页'), (rp, '房间页')):
+for f, label in ((pp, '播放页'), (rp, '房间页')):
     ck('onDoubleTap:' in f, f'{label}播放器没有双击手势')
     ck('didChangeAppLifecycleState' in f, f'{label}缺前后台生命周期处理')
     ck('ValueKey<int>(_surfaceEpoch)' in f or 'ValueKey<int>(surfaceEpoch)' in f,
        f'{label}后台回来没有重建视频纹理')
-ck('_toggleControls' in dp and '_resetHideTimer' in dp,
-   '详情页缺「单击显隐 + 4 秒自动隐藏」')
-ck('if (_controlsVisible)' in dp, '详情页控件没有按状态隐藏')
-ck('_togglePlay()' in dp and '_togglePlay' in rp,
+ck('_toggleControls' in pp and '_resetHideTimer' in pp,
+   '播放页缺「单击显隐 + 4 秒自动隐藏」')
+ck('if (_controlsVisible)' in pp, '播放页控件没有按状态隐藏')
+ck('_togglePlay()' in pp and '_togglePlay' in rp,
    '双击播放/暂停没接上')
-ck("_submitWatchAnchor(playing: next)" in dp,
-   '双击暂停没有同步房间锚点')
-ck('_reportProgress()' in dp and '_reportProgress()' in pp,
-   '缺观看进度上报')
-ck("'position': pos" in dp and "'position': pos < 0 ? 0 : pos" in pp,
+ck('_reportProgress()' in pp, '缺观看进度上报')
+ck("'position': pos < 0 ? 0 : pos" in pp,
    '观看历史上报的不是影片内真实位置')
-ck('Duration(seconds: 10)' in dp and 'Duration(seconds: 10)' in pp,
+ck('Duration(seconds: 10)' in pp,
    '进度上报周期还是 30 秒（短看退出记不上）')
-ck('_restoreProgress()' in dp and '_restoreProgress()' in pp,
-   '不会从上次进度继续播放')
+ck('_restoreProgress()' in pp, '不会从上次进度继续播放')
 ck('看到 $mm:$ss' in r('lib/features/my_library_page.dart'),
    '观看历史列表没展示进度')
 
@@ -146,13 +141,11 @@ ck("'time': t," in client and "'t': 'anchor'," in client,
 ck('WatchMode.http' in client and 'WatchMode.websocket' in client,
    '双通道丢失')
 ck('tools/check_features.py' in ci, 'CI 未跑本自检')
-ck('else if (!_loading) ...<Widget>[' in dp,
-   'detail_page.dart 的 if 链又断了')
 
 # ⑧ 播放器水平滑动前进/后退 + 死控件清理（三处统一）
 ck((ROOT / 'lib/shared/player_seek_gesture.dart').exists(),
    '缺共用手势层 player_seek_gesture.dart')
-for f, label in ((dp, '详情页'), (pp, '播放页'), (rp, '房间页')):
+for f, label in ((pp, '播放页'), (rp, '房间页')):
     ck('PlayerSeekGesture(' in f, f'{label}没接入滑动 seek 手势层')
     ck('onSeek:' in f and 'void _seekTo(Duration target)' in f,
        f'{label}缺松手统一跳转')
@@ -167,8 +160,6 @@ resp = r('lib/shared/responsive.dart')
 host = r('lib/features/watch_together/room_player_host.dart')
 wrp = r('lib/features/watch_together/watch_room_page.dart')
 wss = r('server/qxysapi/ws/room_server.php')
-ck('isWideDesktop' in dp and '_desktopBody()' in dp and
-   '_mobileBody()' in dp, '详情页缺桌面左右布局')
 ck('isWideDesktop' in pp and '_desktopSide()' in pp,
    '独立播放页缺桌面右侧信息栏')
 ck('isWideDesktop' in wrp and 'RoomPaneLayout.fill' in wrp,
@@ -188,8 +179,7 @@ ck('set_permission' in store and 'permission_changed' in store and
    'HTTP / WS 双通道缺进度权限同步')
 ck('SwitchListTile(' in wrp and 'Widget _permissionBar' in wrp,
    '房间页缺房主进度权限开关')
-ck('enabled: canSeek' in dp and 'onChanged: _canSeek' in rp,
-   '锁定时进度条仍可拖动')
+ck('onChanged: _canSeek' in rp, '锁定时进度条仍可拖动')
 
 # ⑧ 首次加载 / 双端开屏 / 视频预加载 回归
 splash_src = r('lib/features/splash_page.dart')
@@ -201,13 +191,36 @@ ck('while (_generation == generation)' in state_src and
    'firstLoad: true' in state_src and
    'Duration(minutes: 10)' in state_src,
    '首次加载不再超时弹重试（应无限重试直到成功）')
-ck('bufferSize: 96 * 1024 * 1024' in vp_src and 'play: true' in vp_src and
-   'resolveNextEpisodeUrl' in vp_src,
-   '视频预加载：mpv 大 cache + 进页即播 + 下一集预解析')
-ck('videoPlayerConfiguration' in dp and 'videoPlayerConfiguration' in pp,
-   '详情页 / 独立播放页未接入预加载配置')
-ck('_nextUrls[nid]' in dp and '_preloadNextEpisode(gi, ei)' in dp,
-   '详情页缺下一集地址预解析命中')
+ck('bufferSize: 96 * 1024 * 1024' in vp_src and 'play: true' in vp_src,
+   '视频预加载：mpv 大 cache + 进页即播')
+ck('resolveNextEpisodeUrl' not in vp_src,
+   '详情页专属的下一集预解析未随详情页一起删掉')
+ck('videoPlayerConfiguration' in pp, '播放页未接入预加载配置')
+
+# ⑧b 详情页整体移除 / 后台「播放解析」卡片移除 回归
+ck(not (ROOT / 'lib/features/detail_page.dart').exists() and
+   'DetailPage' not in app and "path: '/detail/:id'" not in app,
+   '详情页文件或路由仍存在')
+ck('context.push(\'/detail' not in r('lib/features/home_page.dart') and
+   'context.push(\'/detail' not in r('lib/features/browse_page.dart') and
+   'context.push(\'/detail' not in r('lib/features/my_library_page.dart') and
+   "path: '/detail" not in app,
+   '仍有页面跳转到详情页')
+ck("static const String detail" not in r('lib/core/share/share_code.dart') and
+   "ShareTarget.detail" not in r('lib/shared/share_sheet.dart'),
+   '分享码 / 面板里仍保留详情页目标')
+ck("path: '/player'" in app and 'PlayerEntry' in r('lib/core/navigation/player_entry.dart'),
+   '播放页统一入口缺失')
+ck('showMediaPicker' in pp and
+   'lib/shared/media_picker.dart' in (ROOT / 'tools/overlay_manifest.txt').read_text(encoding='utf-8'),
+   '播放页缺选集 / 线路面板（删详情页后功能不能丢）')
+settings_page = r('server/qxysapi/src/Admin/Page/SettingsPage.php')
+ck('playerCard' not in settings_page and 'save_player' not in settings_page and
+   'savePlayer' not in r('server/qxysapi/src/Admin/Page/SettingsSave.php'),
+   '运营设置里仍残留「播放解析」卡片 / 保存逻辑')
+ck('save_global' in r('server/qxysapi/src/Admin/Page/PlaySourcesPage.php') and
+   'parse_api[]' in r('server/qxysapi/src/Admin/Page/PlaySourcesPage.php'),
+   '解析接口应只保留在「内容 → 播放线路」里')
 
 # ⑨ 服务端解析 / 分享口令 / 二维码 / 外部拉起 回归
 parser_php = r('server/qxysapi/src/Service/Parser.php')
@@ -267,10 +280,10 @@ ck("'/bad_with_url'" in tp,
 ck('解析失败' in pp and 'api.playUrl' not in pp and
    'widget.url.trim()' not in pp,
    '播放页解析失败仍回退 playUrl / 原始直链')
-ck('api.playUrl' not in vp_src and '解析失败' in vp_src,
-   '下一集预解析仍回退 playUrl 直链')
-ck('解析失败' in dp and '_neutral' not in dp,
-   '详情页未直接显示解析失败 / 仍把原因中性化')
+ck('api.playUrl' not in vp_src and 'parsePlay' not in vp_src,
+   '视频预加载层不该再取播放地址（服务端解析只在播放页发生）')
+ck('解析失败' in pp and '_neutral' not in pp,
+   '播放页未直接显示解析失败 / 仍把原因中性化')
 ck('android:scheme="qxys"' in mf and 'share.html' in mf,
    '安卓 manifest 缺深链 / 二维码链接过滤器')
 ck('consumeIntentLink' in kt and 'sharePng' in kt and 'onNewIntent' in kt,
@@ -305,8 +318,7 @@ ck('qxys://open?c=' in r('server/share.html'),
    '介绍页缺拉起 App 按钮')
 ck('showQr: true' in r('lib/features/watch_together/watch_room_page.dart'),
    '一起看房间缺二维码邀请')
-ck('_openShare()' in dp and '_openShare' in pp,
-   '详情页 / 播放页分享面板入口不全')
+ck('_openShare()' in pp, '播放页分享面板入口缺失')
 
 print(f'功能自检｜硬问题 {len(errors)}')
 for e in errors[:30]:

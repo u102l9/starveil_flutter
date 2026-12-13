@@ -124,7 +124,7 @@ class CinemaPageBody extends StatelessWidget {
   }
 }
 
-/// 双端分栏：宽窗口左右，窄窗口上下。抽出来给详情页 / 房间页复用，
+/// 双端分栏：宽窗口左右，窄窗口上下。抽出来给播放页 / 房间页复用，
 /// 避免每个页面各写一遍 LayoutBuilder + isWideDesktop 分支。
 class AdaptiveSplit extends StatelessWidget {
   const AdaptiveSplit({

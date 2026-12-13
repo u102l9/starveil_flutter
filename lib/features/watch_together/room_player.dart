@@ -1,3 +1,4 @@
+import '../../core/navigation/player_entry.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,7 +18,7 @@ import '../../shared/ui/kit.dart';
 /// 房间内嵌播放器。
 ///
 /// 进房间就直接播，不再跳去原来的详情播放页：视频在上、房间消息在下。
-/// 锚点同步沿用详情页那套分级策略（<0.3 不纠偏 / 1.5 内倍速 / 大偏差 seek），
+/// 锚点同步沿用播放页那套分级策略（<0.3 不纠偏 / 1.5 内倍速 / 大偏差 seek），
 /// 但只在房主切换媒体时提交新锚点，观众加入不会把房间进度重置成 0。
 class RoomVideoPane extends StatefulWidget {
   const RoomVideoPane({
@@ -510,7 +511,9 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
                   onSwitchSource: () {
                     final dynamic v = _s.media['vod_id'];
                     final int id = v is int ? v : int.tryParse('$v') ?? 0;
-                    if (id > 0) context.push('/detail/$id');
+                    if (id > 0) {
+                      PlayerEntry.push(context, vodId: id);
+                    }
                   },
                   child: Video(
                     key: ValueKey<int>(_surfaceEpoch),

@@ -79,7 +79,7 @@ check "groups 返回会员组" '"group_points_month"' "$CATALOG"
 
 echo "== 影片 =="
 check "列表" '"vod_name"' "$(curl -s "$BASE/v1.vod?page=1&limit=5")"
-check "详情含播放源" '"vod_play_list"' "$(curl -s "$BASE/v1.vod/detail?vod_id=1")"
+check "影片信息接口含播放源" '"vod_play_list"' "$(curl -s "$BASE/v1.vod/detail?vod_id=1")"
 check "分类" '"type_name"' "$(curl -s "$BASE/v1.vod/types")"
 check "单榜" '"list"' "$(curl -s "$BASE/v1.vod/vodphb?order_by=vod_hits%20desc&page=1&limit=5")"
 check "聚合榜" '"list"' "$(curl -s "$BASE/v1.vod/vodPhbAll")"

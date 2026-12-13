@@ -19,7 +19,6 @@ final class SettingsSchema
     public const SELECT = [
         'member_enabled' => ['1' => '开启', '0' => '关闭'],
         'app_force_login' => ['1' => '开启', '0' => '关闭'],
-        'app_detail_autoplay' => ['1' => '开启', '0' => '关闭'],
         'device_recovery' => ['1' => '开启', '0' => '关闭'],
         // 付费墙与 CDN 都是两态开关。**「关闭」放第一个**：值缺失/非法时
         // SettingsSave 回退到第一个键，这两个开关误回退成「开」会让整站内容被锁，
@@ -129,7 +128,6 @@ final class SettingsSchema
             'ui_home_data' => ['首页列数', '2 或 3'],
             'vip_group_id' => ['会员组 id', 'mac_group.group_id'],
             'app_force_login' => ['强制登录', '开启后冷启动直接锁全屏登录，未登录进不了 App'],
-            'app_detail_autoplay' => ['进详情页自动播放', '开启后进详情页直接起播；关闭则停在封面，要点播放键才开始'],
             'watch_ws_url' => [
                 '一起看 WebSocket 地址',
                 '留空 = 自动用当前域名 + 9501 端口（ws://域名:9501）。'
@@ -318,11 +316,6 @@ final class SettingsSchema
                 . '回调地址填 <你的域名>/icciu_api.php/v1.ad/ssv，两边 SecretKey 必须一致',
             ],
         ],
-        '详情页' => [
-            'detail_recommend' => ['推荐位', '1 开 / 0 关'],
-            'detail_score' => ['评分', '1 开 / 0 关'],
-            'detail_comment' => ['评论', '1 开 / 0 关'],
-        ],
         '高级（JSON）' => [
             'vip_plans' => ['套餐 JSON', '空则按会员组积分计算'],
             'user_levels' => ['代理等级 JSON', ''],
@@ -360,7 +353,6 @@ final class SettingsSchema
             . '这里只提供开屏与激励两个 adUnitId：横幅/原生/插屏需要 View 级宿主与 SDK 托管的测量回收，'
             . '与当前渲染结构不兼容，属"不做"的取舍而不是待补功能，因此不提供填写入口，'
             . '避免出现"配好了却不展示"的隐性故障。',
-        '详情页' => '详情页三个模块的开关，1 显示 / 0 隐藏。',
         '高级（JSON）' => '给开发用的兜底配置，格式必须是合法 JSON；不确定就别改。',
     ];
 }

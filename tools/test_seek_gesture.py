@@ -71,9 +71,8 @@ def main():
     ok('setState(() {})' in g and 'onSeek!(target)' in g,
        '拖动只本地预览，松手才回调一次')
 
-    # ---- 3) 三处播放器都接入 ----
+    # ---- 3) 两处播放器都接入 ----
     players = {
-        'lib/features/detail_page.dart': '详情页',
         'lib/features/player_page.dart': '独立播放页',
         'lib/features/watch_together/room_player.dart': '一起看房间',
     }
@@ -88,7 +87,6 @@ def main():
            f'{label}后台恢复重建纹理未丢')
 
     # ---- 4) 没用的控件确实删干净 ----
-    dp = r('lib/features/detail_page.dart')
     pp = r('lib/features/player_page.dart')
     rp = r('lib/features/watch_together/room_player.dart')
     dead = ('NativeBridge.cast', 'onCast:', 'tv_outlined', 'cast_rounded',
@@ -98,13 +96,13 @@ def main():
         for d in dead:
             ok(d not in t, f'{label}已移除死控件 {d}')
     # 重复弹幕图标：全屏底栏原来有两个都绑 onToggleDanmaku 的图标
-    ok(dp.count('onTap: onToggleDanmaku') == 1,
+    ok(pp.count('onTap: onToggleDanmaku') == 1,
        '全屏底栏只留一个弹幕开关，重复图标已删')
-    # 有用的控件必须还在，别误删
-    for needle in ("_TextBtn('片头/片尾'", "_TextBtn('倍速'",
-                   "_TextBtn('播放源'", "_TextBtn('选集'",
-                   '_TopBtn(label:', 'onForward90'):
-        ok(needle in dp, f'详情页保留真控件 {needle}')
+    # 详情页已移除：选集 / 线路面板接在播放页里
+    ok(not (ROOT / 'lib/features/detail_page.dart').exists() and
+       'showMediaPicker' in pp and '选集 / 线路' in
+       (ROOT / 'lib/shared/media_picker.dart').read_text(encoding='utf-8'),
+       '详情页已删且选集能力收进播放页面板')
     ok('PopupMenuButton<double>' in pp, '独立播放页倍速菜单仍在')
     ok('Icons.replay_10_rounded' in rp and 'Icons.forward_10_rounded' in rp,
        '房间页 ±10 秒按钮仍在')

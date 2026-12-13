@@ -17,7 +17,7 @@ import 'widgets.dart';
 
 /// 统一分享面板：口令 / 海报 / 二维码，三页共用。
 ///
-/// [groups] 非空时面板里可以选播放源与剧集（详情页、播放页都支持），
+/// [groups] 非空时面板里可以选播放源与剧集（播放页支持），
 /// 选完立刻生成对应的分享码，分享出去就是那一集。
 Future<void> showShareSheet(
   BuildContext context, {
@@ -65,7 +65,6 @@ class _ShareSheet extends StatefulWidget {
 class _ShareSheetState extends State<_ShareSheet> {
   late int _gi = widget.gi;
   late int _ei = widget.ei;
-  late bool _asPlayer = widget.target.type == ShareTarget.player;
 
   List<PlayGroup> get _groups => widget.groups ?? const <PlayGroup>[];
 
@@ -78,9 +77,7 @@ class _ShareSheetState extends State<_ShareSheet> {
     final int ei = _ei.clamp(0, g.episodes.length - 1);
     final PlayEpisode e = g.episodes[ei];
     return ShareTarget(
-      type: t.isWatch
-          ? t.type
-          : (_asPlayer ? ShareTarget.player : ShareTarget.detail),
+      type: t.isWatch ? t.type : ShareTarget.player,
       vodId: t.vodId,
       sid: g.sid > 0 ? g.sid : _gi + 1,
       nid: e.nid > 0 ? e.nid : ei + 1,
@@ -125,29 +122,6 @@ class _ShareSheetState extends State<_ShareSheet> {
               const SizedBox(height: 4),
               Text(_tipOf(t),
                   style: TextStyle(fontSize: 12, color: Brand.faint)),
-              // 直达页面：详情页 / 播放页（一起看固定进房间）
-              if (!t.isWatch) ...<Widget>[
-                const SizedBox(height: 12),
-                Row(
-                  children: <Widget>[
-                    Text('直达', style: TextStyle(fontSize: 11, color: Brand.faint)),
-                    const SizedBox(width: 10),
-                    ChoiceChip(
-                      label: const Text('详情页', style: TextStyle(fontSize: 11)),
-                      selected: !_asPlayer,
-                      selectedColor: Brand.accent,
-                      onSelected: (_) => setState(() => _asPlayer = false),
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: const Text('播放页', style: TextStyle(fontSize: 11)),
-                      selected: _asPlayer,
-                      selectedColor: Brand.accent,
-                      onSelected: (_) => setState(() => _asPlayer = true),
-                    ),
-                  ],
-                ),
-              ],
               // 播放源 / 剧集选择
               if (_groups.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 16),

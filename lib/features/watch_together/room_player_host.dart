@@ -15,7 +15,7 @@ enum RoomPaneLayout { aspect, fill }
 ///   - 房主换片 / 换集（mediaKey 变化）→ 才重新 open；
 ///   - 离开或关闭房间 → release()，彻底释放。
 ///
-/// 只有房间页使用这个 Player，详情页 / 独立播放页各自持有自己的 Player，
+/// 只有房间页使用这个 Player，播放页各自持有自己的 Player，
 /// 互不干扰。
 class RoomPlayerHost {
   RoomPlayerHost._();

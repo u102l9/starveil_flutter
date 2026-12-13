@@ -2,7 +2,7 @@
 """桌面宽屏布局 / 一起看保活 / 房主进度权限回归（v7.6）。
 
 日志2 反馈的四个问题逐条钉死：
-  1. 点影片应进详情页（有信息 / 播放源 / 猜你喜欢），不是光秃秃的播放页；
+  1. 点影片统一进播放页（信息 / 播放源 / 猜你喜欢收进页内面板）；
   2. 桌面端播放器占满整页、只露出一部分画面、下面内容全看不到；
   3. 退出一起看再进来影片从头重播、桌面端同样只露一角；
   4. 房主需要能设置成员是否可以修改观看进度（能否拖进度条）。
@@ -73,9 +73,8 @@ def strip_php(t):
 def main():
     print('== 桌面布局 / 一起看保活 / 房主进度权限回归 ==')
 
-    # ---- ① 所有影片点击都落在详情页 --------------------------------------
+    # ---- ① 详情页整体移除，所有影片点击都走播放页 -------------------------
     app = r('lib/app.dart')
-    dp = r('lib/features/detail_page.dart')
     pp = r('lib/features/player_page.dart')
     rp = r('lib/features/watch_together/room_player.dart')
     wrp = r('lib/features/watch_together/watch_room_page.dart')
@@ -85,43 +84,24 @@ def main():
 
     clicks = []
     for f in sorted((ROOT / 'lib').rglob('*.dart')):
-        # 分享码直达播放页是产品要求的例外：除此之外所有影片点击仍走详情页
-        if f.relative_to(ROOT).as_posix() == 'lib/core/share/share_navigator.dart':
-            continue
         for line in f.read_text(encoding='utf-8').splitlines():
             clicks += re.findall(r"push\('([^']+)'", line)
             clicks += re.findall(r"go\('([^']+)'", line)
-    ok(not any(c.startswith('/player') for c in clicks),
-       '全仓库没有任何 push/go 到 /player 的影片入口')
-    ok(sum(1 for c in clicks if c.startswith('/detail/')) >= 9,
-       '9 处影片点击全部走 /detail/:id')
-    ok('Capabilities.isDesktop && legacyVodId > 0' in app and
-       'DetailPage(id: legacyVodId)' in app,
-       '遗留 /player 入口在桌面端自动落到详情页（双保险）')
-    ok("path: '/player'" in app and "path: '/detail/:id'" in app,
-       '两条路由都保留，老链接不会 404')
-
-    # ---- ② 桌面详情页：左上播放器 / 右侧信息 -------------------------------
-    ok('isWideDesktop(context) ? _desktopBody() : _mobileBody()' in dp,
-       '详情页按宽屏/窄屏切换两套布局')
-    for needle in ('Widget _desktopBody() => LayoutBuilder',
-                   'desktopLeftWidth(cs.maxWidth)',
-                   'child: _playerArea()',
-                   'crossAxisAlignment: CrossAxisAlignment.stretch'):
-        ok(needle in dp, f'桌面详情页含 {needle}')
-    ok('Widget _mobileBody() => Column(' in dp and
-       'AspectRatio(' in dp, '手机/窄窗口保持原来的上下结构')
-    # 右侧栏就是 _detailTab（信息卡 / 播放源 / 选集 / 猜你喜欢）
-    for needle in ("_sectionTitle('播放源'", "_sectionTitle('选集'",
-                   "_sectionTitle('猜你喜欢')", 'PosterRail(', '_infoCard()'):
-        ok(needle in dp, f'桌面右侧栏保留 {needle}')
-    ok('_TabCell(' in dp and 'IndexedStack(' in dp,
-       '详情/评论切换在桌面右侧栏仍可用')
-    # 视频按可用高度自适应，不再被 Column 里的 AspectRatio 顶掉
-    seg = dp[dp.find('Widget _desktopBody()'):dp.find('Widget _topBar()')]
-    ok('Expanded(' in seg and 'alignment: Alignment.center' in seg and
-       'AspectRatio(' in seg,
-       '桌面播放器用 Expanded+Center+AspectRatio 按可用高度缩放')
+    ok(not (ROOT / 'lib/features/detail_page.dart').exists() and
+       "path: '/detail/:id'" not in app and 'DetailPage' not in app,
+       '详情页文件 / 路由 / 桌面兜底已全部移除')
+    ok(not any(c.startswith('/detail') for c in clicks),
+       '全仓库没有任何 push/go 到详情页的入口')
+    ok(any(c.startswith('/player') for c in clicks) and
+       "path: '/player'" in app,
+       '影片入口统一走播放页')
+    ok('PlayerEntry.push' in r('lib/features/home_page.dart') and
+       'PlayerEntry.push' in r('lib/features/browse_page.dart') and
+       'PlayerEntry.push' in r('lib/features/my_library_page.dart'),
+       '海报 / 分类 / 历史收藏都接到统一播放页入口')
+    ok('showMediaPicker' in pp and '选集 / 线路' in
+       r('lib/shared/media_picker.dart'),
+       '选集 / 线路能力收进播放页面板（删详情页不丢功能）')
 
     ok('bool isWideDesktop(BuildContext context)' in resp and
        'MediaQuery.of(context).size.width >= 900' in resp,
@@ -129,13 +109,13 @@ def main():
     ok('desktopLeftWidth' in resp and 'desktopRoomSideWidth' in resp,
        '左右布局的左侧/右侧宽度工具齐备')
 
-    # ---- ③ 独立播放页：桌面也有右侧信息与详情入口 --------------------------
+    # ---- ③ 播放页：桌面右侧信息与选集入口 ----------------------------------
     ok('isWideDesktop(context)' in pp and 'Widget _desktopSide()' in pp and
        'Widget _playerSection()' in pp,
-       '独立播放页桌面改左右布局')
-    ok('Icons.info_outline_rounded' in pp and
-       pp.count("context.push('/detail/${widget.vodId}')") >= 2,
-       '桌面独立播放页给出「查看影片详情 / 换集」入口')
+       '播放页桌面改左右布局')
+    ok('Icons.list_alt_rounded' in pp and '_openPicker' in pp and
+       "context.push('/detail" not in pp,
+       '桌面播放页给出「选集 / 换线路」入口，不再有详情页跳转')
 
     # ---- ④ 一起看桌面：视频占左侧大区、控件在右侧 --------------------------
     ok('isWideDesktop(context)\n          ? _desktopBody(s)' in wrp or
@@ -209,16 +189,11 @@ def main():
     ok('SwitchListTile(' in wrp and 's.setSeekPermission(v)' in wrp and
        'if (s.isOwner)' in wrp,
        '「更多」里仅房主可见进度权限开关')
-    for label, t in (('详情页', dp), ('房间播放器', rp)):
-        ok('_canSeek' in t and '_lockTip()' in t,
-           f'{label}接入权限判定与锁定提示')
-    ok('enabled: canSeek' in dp and 'onChanged: widget.enabled' in dp and
-       'onChangeEnd: widget.enabled' in dp,
-       '详情页进度条 Slider 在锁定时直接禁用')
+    ok('_canSeek' in rp and '_lockTip()' in rp,
+       '房间播放器接入权限判定与锁定提示')
     ok('onChanged: _canSeek' in rp and 'onChangeEnd: _canSeek' in rp,
        '房间进度条 Slider 在锁定时直接禁用')
-    ok("'进度锁定'" in dp and "'房主已锁定观看进度'" in rp,
-       '锁定状态在播放器上有可见文案')
+    ok("'房主已锁定观看进度'" in rp, '锁定状态在播放器上有可见文案')
 
     # ---- ⑧ 房主进度权限：双通道服务端 --------------------------------------
     store = r('server/qxysapi/src/Watch/RoomStore.php')
@@ -288,8 +263,8 @@ def main():
         for o, c in (('{', '}'), ('(', ')'), ('[', ']')):
             if s.count(o) != s.count(c):
                 hits.append((str(f.relative_to(ROOT)), f'括号 {o}{c} 不平衡'))
-    # 106 = 原有 105 + Service/Preload.php（冷启动聚合预加载）
-    ok(len(php_files) == 106, f'PHP 文件数 {len(php_files)}')
+    # 105 = 原有 106 + Service/Preload.php - Support/DetailFlags.php（详情页整体移除）
+    ok(len(php_files) == 105, f'PHP 文件数 {len(php_files)}')
     ok(not hits, f'PHP 7.4 红线 / 括号：0 命中（实际 {hits[:4]}）')
 
     # ---- ⑪ 日志3 回归：两个 CI 失败根因都不许复发 ---------------------------

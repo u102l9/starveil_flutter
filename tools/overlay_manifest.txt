@@ -14,7 +14,8 @@ lib/core/share/share_code.dart
 lib/core/share/share_navigator.dart
 lib/features/browse_page.dart
 lib/features/command_page.dart
-lib/features/detail_page.dart
+lib/core/navigation/player_entry.dart
+lib/shared/media_picker.dart
 lib/features/feedback_page.dart
 lib/features/home_page.dart
 lib/features/legal_page.dart

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """回归测试：日志11 那个语法错误必须被门禁抓到，修复后必须通过。
 
-不依赖 Flutter SDK；把真实 detail_page.dart 复制成两种版本，分别跑门禁。
+不依赖 Flutter SDK；把真实 Dart 源码复制成两种版本，分别跑门禁。
 """
 # ---------------------------------------------------------------------------
 # Windows runner 的 Python stdout 默认 cp1252：日志12 里中文 print 直接抛
@@ -67,9 +67,9 @@ def run_gate(d, expect_fail, name):
 
 def main():
     print('== 日志11 语法门禁回归 ==')
-    real = ROOT / 'lib/features/detail_page.dart'
-    ok('else if (!_loading) ...<Widget>[' in real.read_text(encoding='utf-8'),
-       '真实源码已修复为 else if 链')
+    real = ROOT / 'lib/features/player_page.dart'
+    ok('class PlayerPage' in real.read_text(encoding='utf-8'),
+       '真实播放页源码仍在（详情页已移除）')
 
     with tempfile.TemporaryDirectory() as td:
         d = pathlib.Path(td)

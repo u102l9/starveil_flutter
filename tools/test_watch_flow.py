@@ -207,14 +207,8 @@ def main():
     ok('Navigator.of(context).maybePop()' in
        (ROOT / 'lib/features/settings_page.dart').read_text(encoding='utf-8'),
        '设置页有可见返回键')
-    dpp = (ROOT / 'lib/features/detail_page.dart').read_text(encoding='utf-8')
-    ok('onDoubleTap: _togglePlay' in dpp, '详情页已接双击播放/暂停')
-    ok('_toggleControls' in dpp and '_resetHideTimer' in dpp,
-       '详情页已接单击显隐 + 自动隐藏')
-    ok('didChangeAppLifecycleState' in dpp and 'ValueKey<int>(_surfaceEpoch)' in dpp,
-       '后台回来会重建视频纹理')
-    ok('_reportProgress()' in dpp and "'position': pos" in dpp,
-       '观看进度写的是影片内真实位置')
+    ok(not (ROOT / 'lib/features/detail_page.dart').exists(),
+       '详情页已整体移除')
     ppp = (ROOT / 'lib/features/player_page.dart').read_text(encoding='utf-8')
     ok('_reportProgress()' in ppp and 'didChangeAppLifecycleState' in ppp,
        '独立播放页有进度上报 / 后台恢复')

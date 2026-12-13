@@ -1,3 +1,4 @@
+import '../core/navigation/player_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -211,7 +212,7 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
           child: EmptyState(
             title: _isFav ? '还没有收藏' : '还没有观看记录',
             subtitle: _isFav
-                ? '在影片详情页点「收藏」就会出现在这里'
+                ? '在播放页点「收藏」就会出现在这里'
                 : '看过影片后会自动记录进度，可随时删除',
             icon: _isFav
                 ? Icons.favorite_border_rounded
@@ -241,7 +242,7 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
       child: Row(
         children: <Widget>[
           GestureDetector(
-            onTap: id > 0 ? () => context.push('/detail/$id') : null,
+            onTap: id > 0 ? () => PlayerEntry.push(context, vodId: id) : null,
             child: SizedBox(
               width: 58,
               height: 80,
@@ -252,7 +253,7 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
           const SizedBox(width: 12),
           Expanded(
             child: GestureDetector(
-              onTap: id > 0 ? () => context.push('/detail/$id') : null,
+              onTap: id > 0 ? () => PlayerEntry.push(context, vodId: id) : null,
               behavior: HitTestBehavior.opaque,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,6 +1,4 @@
 import 'package:media_kit/media_kit.dart';
-import '../core/network/api_client.dart';
-import '../core/network/api_response.dart';
 
 /// 视频预加载配置。
 ///
@@ -47,35 +45,5 @@ Future<void> openVideo(Player player, String url, String ua) async {
     try {
       await player.open(media);
     } catch (_) {}
-  }
-}
-
-/// 播放当前集时，后台提前把**下一集**的播放地址解析好。
-///
-/// 只解析、不播放、不写入播放列表（避免自动连播改变集号与进度上报口径）；
-/// 解析结果由页面按 nid 缓存，用户点下一集时直接用它起播，省掉一次
-/// 解析接口的往返。**服务器解析失败时返回空**，不回退原始地址：
-/// 点下一集时再走一次正常的服务端解析，绝不拿直链偷偷试播。
-Future<String> resolveNextEpisodeUrl(
-  QixingApi api, {
-  required int vodId,
-  required int sid,
-  required int nextNid,
-  required String sourceKey,
-}) async {
-  if (vodId <= 0 || nextNid <= 0) return '';
-  final int next = nextNid;
-  try {
-    final ApiEnvelope env = await api.parsePlay(
-      vodId: vodId,
-      sid: sid,
-      nid: next,
-      source: sourceKey,
-    );
-    return (asMap(env.payload)['url'] ?? '').toString().trim();
-  } on ApiException catch (_) {
-    return '';
-  } catch (_) {
-    return '';
   }
 }

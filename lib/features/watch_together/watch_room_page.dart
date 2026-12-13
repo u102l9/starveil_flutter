@@ -1,3 +1,4 @@
+import '../../core/navigation/player_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -511,11 +512,13 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
             ),
             ListTile(
               leading: Icon(Icons.playlist_play_rounded, color: Brand.sub),
-              title: Text('换集 / 换线路（在详情页选择）',
+              title: Text('换集 / 换线路（在播放页选择）',
                   style: TextStyle(fontSize: 12.5, color: Brand.text)),
               onTap: () {
                 Navigator.of(c).pop();
-                if (_vodId > 0) context.push('/detail/$_vodId');
+                if (_vodId > 0) {
+                  PlayerEntry.push(context, vodId: _vodId);
+                }
               },
             ),
             ListTile(

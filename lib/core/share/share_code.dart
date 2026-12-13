@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import '../config/app_config.dart';
 
-/// 一次分享的目标：详情页 / 播放页 / 一起看房间。
+/// 一次分享的目标：播放页 / 一起看房间。
 ///
 /// 口令、二维码链接、外部拉起三种入口解出来都是它，导航只认这一份数据。
 class ShareTarget {
@@ -21,7 +21,7 @@ class ShareTarget {
     this.roomCode = '',
   });
 
-  /// detail / player / watch
+  /// player / watch（旧口令里的 detail 一律按播放页处理）
   final String type;
   final int vodId;
   final int sid;
@@ -35,7 +35,6 @@ class ShareTarget {
   final String pic;
   final String roomCode;
 
-  static const String detail = 'detail';
   static const String player = 'player';
   static const String watch = 'watch';
 
@@ -44,7 +43,7 @@ class ShareTarget {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'm': 'QX', // 魔数，解密后校验
-        't': type == watch ? 'w' : (type == player ? 'p' : 'd'),
+        't': type == watch ? 'w' : 'p',
         'v': vodId,
         's': sid,
         'n': nid,
@@ -63,7 +62,7 @@ class ShareTarget {
         v is int ? v : int.tryParse('${v ?? ''}') ?? d;
     final String t = (j['t'] ?? 'd').toString();
     return ShareTarget(
-      type: t == 'w' ? watch : (t == 'p' ? player : detail),
+      type: t == 'w' ? watch : player,
       vodId: i(j['v']),
       sid: i(j['s'], 1),
       nid: i(j['n'], 1),

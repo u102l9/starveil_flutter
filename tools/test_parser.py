@@ -115,7 +115,7 @@ def static_checks():
     psc = (ROOT / 'server/qxysapi/src/Support/PlaySourceConfig.php').read_text(encoding='utf-8')
     ac = (ROOT / 'lib/core/network/api_client.dart').read_text(encoding='utf-8')
     rp = (ROOT / 'lib/features/watch_together/room_player.dart').read_text(encoding='utf-8')
-    dp = (ROOT / 'lib/features/detail_page.dart').read_text(encoding='utf-8')
+    mp = (ROOT / 'lib/shared/media_picker.dart').read_text(encoding='utf-8')
     pp = (ROOT / 'lib/features/player_page.dart').read_text(encoding='utf-8')
     vp = (ROOT / 'lib/shared/video_preload.dart').read_text(encoding='utf-8')
     ok('$requested' not in vc and 'PlaySourceConfig::resolveSource' in vc,
@@ -136,9 +136,10 @@ def static_checks():
        '服务端解析有总时长预算')
     ok('receiveTimeout: const Duration(seconds: 60)' in ac,
        '客户端给解析接口单独放宽超时')
-    for name, src in (('详情页', dp), ('播放页', pp), ('下一集预解析', vp)):
+    for name, src in (('播放页', pp), ('选集面板', mp)):
         calls = src.split('api.parsePlay(')[1:]
-        clean = bool(calls) and all('mode:' not in c.split(');')[0] for c in calls)
+        clean = all('mode:' not in c.split(');')[0] for c in calls) and \
+            (name == '选集面板' or bool(calls))
         ok(clean, f'{name}的 parsePlay 调用不再下发 mode')
 
 

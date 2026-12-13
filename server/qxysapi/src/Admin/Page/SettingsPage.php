@@ -23,20 +23,16 @@ final class SettingsPage extends BasePage
 
     public function mutate(array $post): void
     {
-        // 设置页有两种提交：解析配置(save_player) 与 分组设置(save)。
         // 分组设置要先接住图片上传，再写文本值（见 settingsAction）。
-        $save = new SettingsSave($this->csrf, $this->isCli);
-        if ((string)($post['op'] ?? '') === 'save_player') {
-            $save->savePlayer($post);
-            return;
-        }
-        $save->settingsAction($post);
+        // 解析接口只在「内容 → 播放线路」里配（线路专用 / 全局），
+        // 运营设置页不再重复放一份「播放解析」卡片。
+        (new SettingsSave($this->csrf, $this->isCli))->settingsAction($post);
     }
 
     private function settings(): string
     {
         // 一组一页：标签切换只切显示，每组仍是独立表单、独立保存
-        $panes = [['sv-set-play', '播放解析', $this->playerCard()]];
+        $panes = [];
         $index = 1;
         foreach (SettingsSchema::GROUPS as $group => $fields) {
             $panes[] = ['sv-set-' . $index, (string)$group, $this->groupCard((string)$group, $fields)];
@@ -128,48 +124,6 @@ final class SettingsPage extends BasePage
         }
         return '<details class="sv-more"><summary>展开说明</summary>'
             . '<p class="sv-desc">' . self::e($desc) . '</p></details>';
-    }
-
-    /**
-     * 解析接口：普通输入框，不再让运营手写 JSON。
-     *
-     * 只有「解析接口地址」是必填；其余三项留空即可，服务端会合成完整配置。
-     */
-    private function playerCard(): string
-    {
-        $info = Setting::playerInfo();
-        return '<div class="sv-card" id="sv-set-play"><div class="sv-section-title">播放解析</div>'
-            . '<p class="sv-desc">App 播放非直链片源时，用这里的解析接口拼地址。只有第一项必填。</p>'
-            . '<form method="post">' . $this->csrfField()
-            . '<input type="hidden" name="op" value="save_player">'
-            . '<div class="sv-grid">'
-            . $this->field('解析接口地址', 'parse2', (string)$info['parse2'], '例如 https://jx.example.com/json?url=')
-            . $this->field(
-                '直链正则',
-                'features',
-                (string)$info['features'],
-                '可空；命中的地址直接播放，不走解析。逗号分隔多条，'
-                . '直接写 m3u8,mp4 就行，不必加反斜杠 —— '
-                . '写成 \\\\.m3u8 会被当成「字面反斜杠」，反而一条都命中不了'
-            )
-            . $this->field('需要请求头的地址正则', 'issethead', (string)$info['issethead'], '可空')
-            . $this->field('请求头', 'headers', (string)$info['headers'], '可空；格式 Referer:https://a||User-Agent:xxx')
-            . $this->field(
-                '红果 CENC 解密',
-                'hongguo',
-                (string)($info['hongguo'] ?? '0'),
-                '0=关（默认） 1=开。只对下面规则命中的加密片源生效，普通 m3u8/mp4 不受影响'
-            )
-            . $this->field(
-                '红果识别规则',
-                'hongguo_match',
-                (string)($info['hongguo_match'] ?? ''),
-                '逗号分隔的地址特征，命中即尝试解密。例：/hongguo/,/cenc/'
-            )
-            . '</div><div class="sv-actions"><button class="sv-btn" type="submit">保存解析配置</button></div>'
-            . '<p class="sv-hint">客户端播放时会拼成「解析接口地址 + 影片地址」。'
-            . '不填的话 App 只能播放直链（m3u8/mp4），其它片源会提示解析失败。</p>'
-            . '</form></div>';
     }
 
     /** 设置项渲染：下拉型走 select，其余仍用文本框。 */

@@ -7,7 +7,9 @@ import 'package:provider/provider.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_response.dart';
 import '../core/platform/capabilities.dart';
+import '../core/navigation/player_entry.dart';
 import '../core/share/share_code.dart';
+import '../shared/media_picker.dart';
 import '../models/entities.dart';
 import '../shared/player_seek_gesture.dart';
 import '../shared/responsive.dart';
@@ -65,6 +67,12 @@ class _PlayerPageState extends State<PlayerPage>
   late final VideoController _controller = VideoController(_player);
   late Future<_Resolved> _future;
   late String _mode;
+  // 线路 / 剧集切换在播放页内完成，这几个是当前生效值。
+  late int _sid;
+  late int _nid;
+  late String _sourceKey;
+  late String _sourceName;
+  late String _title;
   List<DanmakuItem> _danmaku = <DanmakuItem>[];
   Timer? _viewTimer;
   int _seconds = 0;
@@ -83,6 +91,11 @@ class _PlayerPageState extends State<PlayerPage>
     super.initState();
     _progressApi = context.read<AppState>().api;
     _mode = widget.mode == 'parse' ? 'parse' : 'direct';
+    _sid = widget.sid;
+    _nid = widget.nid;
+    _sourceKey = widget.sourceKey;
+    _sourceName = widget.sourceName;
+    _title = widget.title;
     _future = _resolve().then((_Resolved r) {
       if (r.url.isNotEmpty) _open(r);
       return r;
@@ -113,8 +126,8 @@ class _PlayerPageState extends State<PlayerPage>
     }
     api.viewSeconds(<String, dynamic>{
       'vod_id': widget.vodId,
-      'sid': widget.sid,
-      'nid': widget.nid,
+      'sid': _sid,
+      'nid': _nid,
       'seconds': _seconds,
       'position': pos < 0 ? 0 : pos,
     }).ignore();
@@ -231,7 +244,7 @@ class _PlayerPageState extends State<PlayerPage>
   /// 直接显示解析失败，用户可点重试。
   Future<_Resolved> _resolve() async {
     final api = context.read<AppState>().api;
-    if (api == null || widget.vodId <= 0 || widget.nid <= 0) {
+    if (api == null || widget.vodId <= 0 || _nid <= 0) {
       return _Resolved('', widget.ua, _mode, '解析失败：播放参数不完整');
     }
     try {
@@ -239,9 +252,9 @@ class _PlayerPageState extends State<PlayerPage>
       // 旧缓存 / 分享拉起带进来的 direct 也不会把解析线路压成直链。
       final env = await api.parsePlay(
         vodId: widget.vodId,
-        sid: widget.sid,
-        nid: widget.nid,
-        source: widget.sourceKey,
+        sid: _sid,
+        nid: _nid,
+        source: _sourceKey,
       );
       final Map<String, dynamic> d = asMap(env.payload);
       final String u = (d['url'] ?? '').toString().trim();
@@ -263,6 +276,45 @@ class _PlayerPageState extends State<PlayerPage>
     } catch (_) {
       return _Resolved('', widget.ua, _mode, '解析失败：解析服务暂时不可用');
     }
+  }
+
+  /// 播放页内的「选集 / 线路」面板：选完就地换集重新解析起播；
+  /// 从「猜你喜欢」点了另一部片则重新进播放页。
+  Future<void> _openPicker() async {
+    final QixingApi? api = context.read<AppState>().api;
+    if (api == null || widget.vodId <= 0) return;
+    final MediaPick? pick = await showMediaPicker(
+      context,
+      api: api,
+      vodId: widget.vodId,
+      sid: _sid,
+      nid: _nid,
+    );
+    if (pick == null || !mounted) return;
+    if (pick.vodId != widget.vodId) {
+      // 同一 location 重复 go 不会重建页面（extra 不会生效），换片用 push。
+      PlayerEntry.push(
+        context,
+        vodId: pick.vodId,
+        title: pick.title,
+        sid: pick.sid,
+        nid: pick.nid,
+        sourceKey: pick.sourceKey,
+        sourceName: pick.sourceName,
+      );
+      return;
+    }
+    setState(() {
+      _sid = pick.sid;
+      _nid = pick.nid;
+      _sourceKey = pick.sourceKey;
+      _sourceName = pick.sourceName;
+      if (pick.title.isNotEmpty) _title = pick.title;
+      _restored = false;
+      _savedPosition = Duration.zero;
+    });
+    _reload();
+    _loadDanmaku();
   }
 
   void _reload() {
@@ -298,10 +350,10 @@ class _PlayerPageState extends State<PlayerPage>
     int gi = 0;
     int ei = 0;
     for (int i = 0; i < groups.length; i++) {
-      if (groups[i].sid == widget.sid) {
+      if (groups[i].sid == _sid) {
         gi = i;
         for (int j = 0; j < groups[i].episodes.length; j++) {
-          if (groups[i].episodes[j].nid == widget.nid) {
+          if (groups[i].episodes[j].nid == _nid) {
             ei = j;
             break;
           }
@@ -309,8 +361,8 @@ class _PlayerPageState extends State<PlayerPage>
         break;
       }
     }
-    String sourceName = widget.sourceName;
-    String sourceKey = widget.sourceKey;
+    String sourceName = _sourceName;
+    String sourceKey = _sourceKey;
     String epName = '';
     if (groups.isNotEmpty && gi < groups.length) {
       final PlayGroup g = groups[gi];
@@ -323,14 +375,14 @@ class _PlayerPageState extends State<PlayerPage>
       target: ShareTarget(
         type: ShareTarget.player,
         vodId: widget.vodId,
-        sid: widget.sid,
-        nid: widget.nid,
+        sid: _sid,
+        nid: _nid,
         gi: gi,
         ei: ei,
         sourceKey: sourceKey,
         sourceName: sourceName,
         epName: epName,
-        name: widget.title,
+        name: _title,
         pic: pic,
       ),
       groups: groups.isEmpty ? null : groups,
@@ -344,7 +396,7 @@ class _PlayerPageState extends State<PlayerPage>
     final api = context.read<AppState>().api;
     if (api == null) return;
     try {
-      final env = await api.danmakuList(widget.vodId, widget.sid, widget.nid);
+      final env = await api.danmakuList(widget.vodId, _sid, _nid);
       if (mounted) setState(() => _danmaku = DanmakuItem.parse(env.payload));
     } catch (_) {}
   }
@@ -363,17 +415,17 @@ class _PlayerPageState extends State<PlayerPage>
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
         appBar: BrandTopBar(
-          title: widget.title,
+          title: _title,
           showBack: true,
           actions: <Widget>[
             // 分享：口令 / 海报 / 可选线路与剧集（安卓与 exe 都支持）
             if (widget.vodId > 0)
               BarIcon(icon: Icons.share_outlined, onTap: _openShare),
-            // 从老入口误进直接播放页时，一键回到有播放源/选集/猜你喜欢的详情页。
+            // 选集 / 换线路 / 影片信息都在播放页内的面板。
             if (widget.vodId > 0)
               BarIcon(
-                icon: Icons.info_outline_rounded,
-                onTap: () => context.push('/detail/${widget.vodId}'),
+                icon: Icons.list_alt_rounded,
+                onTap: _openPicker,
               ),
           ],
         ),
@@ -394,7 +446,7 @@ class _PlayerPageState extends State<PlayerPage>
             : _playerSection()),
       );
 
-  /// 桌面右侧：明确告诉用户这是「直接播放」，并给出详情页入口。
+  /// 桌面右侧：正在播放的影片信息 + 选集 / 线路入口。
   Widget _desktopSide() => Container(
         color: Brand.surfaceContainerLow,
         padding: const EdgeInsets.all(18),
@@ -404,21 +456,21 @@ class _PlayerPageState extends State<PlayerPage>
             Text('正在播放',
                 style: TextStyle(fontSize: 11, color: Brand.faint)),
             const SizedBox(height: 10),
-            Text(widget.title,
+            Text(_title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
-            if (widget.sourceName.isNotEmpty) ...<Widget>[
+            if (_sourceName.isNotEmpty) ...<Widget>[
               const SizedBox(height: 8),
-              Text('播放源：${widget.sourceName}',
+              Text('播放源：$_sourceName',
                   style: TextStyle(fontSize: 12, color: Brand.sub)),
             ],
             const SizedBox(height: 22),
             if (widget.vodId > 0)
               SoftButton(
-                label: '查看影片详情 / 换集',
-                icon: Icons.info_outline_rounded,
-                onTap: () => context.push('/detail/${widget.vodId}'),
+                label: '选集 / 换线路',
+                icon: Icons.list_alt_rounded,
+                onTap: _openPicker,
               ),
             const Spacer(),
             Text('画面左右滑动：快进 / 后退\n双击：播放 / 暂停',
@@ -450,8 +502,8 @@ class _PlayerPageState extends State<PlayerPage>
               controller: _controller,
               player: _player,
               danmaku: _danmaku,
-              title: widget.title,
-              sourceName: widget.sourceName,
+              title: _title,
+              sourceName: _sourceName,
               danmakuOn: _danmakuOn,
               rate: _rate,
               onRate: _setRate,

@@ -135,7 +135,7 @@ class QixingApi {
         ),
       );
   // 后端 VodController::getDetail() 读的是 vod_id；旧版只传 id，
-  // 详情页会拿到 404「影片不存在」。两个键一起传，兼容新旧实现。
+  // 影片信息接口会拿到 404「影片不存在」。两个键一起传，兼容新旧实现。
   Future<ApiEnvelope> vodDetail(int id) =>
       call(ApiPaths.vodDetail, query: {'vod_id': id, 'id': id});
   /// 过闸门后取单集真实地址。详情里的 urls[].url 在付费墙开启时会置空，

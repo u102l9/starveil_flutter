@@ -1,6 +1,7 @@
 <?php
 /**
- * 运营设置的写操作：解析配置、分组设置、图片上传。
+ * 运营设置的写操作：分组设置、图片上传。
+ * 解析接口配置在 [PlaySourcesPage]（内容 → 播放线路），这里不再重复。
  *
  * 键集合全部来自 [SettingsSchema]，与渲染用的是同一份，不会出现"画得出但存不下"的项。
  */
@@ -25,19 +26,6 @@ final class SettingsSave extends BasePage
     public function mutate(array $post): void
     {
         $this->settingsAction($post);
-    }
-
-    public function savePlayer(array $post): void
-    {
-        $config = [
-            'parse2' => trim((string)($post['parse2'] ?? '')),
-            'features' => trim((string)($post['features'] ?? '')),
-            'issethead' => trim((string)($post['issethead'] ?? '')),
-            'headers' => trim((string)($post['headers'] ?? '')),
-            'hongguo' => trim((string)($post['hongguo'] ?? '0')) === '1' ? '1' : '0',
-            'hongguo_match' => trim((string)($post['hongguo_match'] ?? '')),
-        ];
-        Setting::set('player_info', json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     /**

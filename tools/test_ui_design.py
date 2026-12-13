@@ -230,9 +230,8 @@ def main():
     ok('QxGlass g = context.qx' in shell and 'g.tintStrong' in shell and
        'g.panelShadow' in shell,
        '桌面侧栏玻璃化')
-    dp = r('lib/features/detail_page.dart')
-    ok('c.qx.tintStrong' in dp and 'Hairline(vertical: true)' in dp,
-       '详情页桌面右侧玻璃面板 + 细高光分隔')
+    ok(not (ROOT / 'lib/features/detail_page.dart').exists(),
+       '详情页已整体移除')
     wrp = r('lib/features/watch_together/watch_room_page.dart')
     ok('c.qx.tintStrong' in wrp and 'Hairline(vertical: true)' in wrp,
        '一起看桌面右侧玻璃面板 + 细高光分隔')
@@ -242,9 +241,9 @@ def main():
     ok('isWideDesktop' in resp and 'desktopLeftWidth' in resp and
        'desktopRoomSideWidth' in resp,
        '宽屏判定与左右宽度工具保留')
-    ok('_desktopBody()' in dp and '_mobileBody()' in dp and
+    ok('isWideDesktop(context)' in r('lib/features/player_page.dart') and
        'RoomPaneLayout.fill' in wrp,
-       '桌面左右 / 手机上下 / 房间 fill 布局保留')
+       '播放页桌面 / 房间 fill 布局保留')
     ok('Positioned.fill(child: _videoLayer(origin, poster))' in
        r('lib/features/watch_together/room_player.dart'),
        '视频铺满容器，不再只露一角')

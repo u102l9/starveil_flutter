@@ -41,7 +41,7 @@ final class DashboardPage extends BasePage
         $html .= '</div>';
         $html .= '<div class="sv-card"><div class="sv-section-title">最近支付订单</div>'
             . OrdersPage::recent(8) . '</div>';
-        $html .= '<p class="sv-hint">播放解析在「运营设置 → 播放解析」，不填客户端无法播放；'
+        $html .= '<p class="sv-hint">解析接口在「内容 → 播放线路」里配（线路专用或全局）；'
             . '支付通道在「交易 → 支付」配置，回调地址那里直接复制。</p>';
         return $html;
     }

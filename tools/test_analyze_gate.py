@@ -47,7 +47,7 @@ def gate(log_lines):
 def main():
     print('== 日志11 analyze 门禁回归 ==')
     # 日志11 里 analyzer 的真实输出（去掉 Actions 时间戳前缀）
-    error_line = ("  error - features/detail_page.dart:631:13 - "
+    error_line = ("  error - features/player_page.dart:631:13 - "
                   "Expected 'else' or comma. - expected_else_or_comma")
     info_lines = [
         "   info - features/user_page.dart:16:3 - Constructors in '@immutable' "
@@ -83,12 +83,12 @@ def main():
     ok("name: 旗星影视 构建" in wf and 'build-apk' in wf and 'build-exe' in wf,
        'workflow 两个打包 job 完整')
 
-    # 真实源码断言
-    dp = (ROOT / 'lib/features/detail_page.dart').read_text(encoding='utf-8')
-    ok('else if (!_loading) ...<Widget>[' in dp,
-       'detail_page.dart 语法已修复（else if 链）')
-    ok('if (!_loading && _error.isEmpty) ...<Widget>[' not in dp,
-       '断裂写法没有残留')
+    # 真实源码断言（详情页已整体移除）
+    ok(not (ROOT / 'lib/features/detail_page.dart').exists() and
+       'DetailPage' not in (ROOT / 'lib/app.dart').read_text(encoding='utf-8'),
+       '详情页文件 / 路由已移除')
+    ok('class PlayerPage' in (ROOT / 'lib/features/player_page.dart').read_text(encoding='utf-8'),
+       '唯一的播放页仍在')
 
     print(f'\n结果: {PASS} 通过 / {FAIL} 失败')
     return 0 if FAIL == 0 else 1

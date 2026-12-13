@@ -1,3 +1,4 @@
+import '../core/navigation/player_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -208,7 +209,9 @@ class _HomeBody extends StatelessWidget {
             vod: heroVod,
             origin: origin,
             onTap: () {
-              if (heroVod.id > 0) c.push('/detail/${heroVod.id}');
+              if (heroVod.id > 0) {
+                PlayerEntry.push(c, vodId: heroVod.id, title: heroVod.name);
+              }
             },
           ),
           const SizedBox(height: Spacing.sm),
@@ -231,7 +234,9 @@ class _HomeBody extends StatelessWidget {
             cardWidth: wide ? 150 : 124,
             height: wide ? 250 : 220,
             onTap: (VodItem v) {
-              if (v.id > 0) c.push('/detail/${v.id}');
+              if (v.id > 0) {
+                PlayerEntry.push(c, vodId: v.id, title: v.name);
+              }
             },
           ));
         }
