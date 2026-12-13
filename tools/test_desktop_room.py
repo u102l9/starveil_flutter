@@ -285,7 +285,8 @@ def main():
         for o, c in (('{', '}'), ('(', ')'), ('[', ']')):
             if s.count(o) != s.count(c):
                 hits.append((str(f.relative_to(ROOT)), f'括号 {o}{c} 不平衡'))
-    ok(len(php_files) == 105, f'PHP 文件数 {len(php_files)}')
+    # 106 = 原有 105 + Service/Preload.php（冷启动聚合预加载）
+    ok(len(php_files) == 106, f'PHP 文件数 {len(php_files)}')
     ok(not hits, f'PHP 7.4 红线 / 括号：0 命中（实际 {hits[:4]}）')
 
     # ---- ⑪ 日志3 回归：两个 CI 失败根因都不许复发 ---------------------------

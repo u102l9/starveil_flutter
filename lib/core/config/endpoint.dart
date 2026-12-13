@@ -1,9 +1,9 @@
-import 'package:dio/dio.dart';
-
 /// 服务器地址归一化。
 ///
-/// 支持：http://域名:端口、https://域名、http://IP:端口、https://域名:端口
-/// 裸地址（不带 scheme）先试 https，失败自动回退 http；
+/// 客户端地址写死在 AppConfig.baseUrl 且**必须写清 http / https**，
+/// 因此这里只做解析，不再有「裸地址先试 https 再回退 http」的地址探测：
+/// 那次探测打的正是 v1.main/startup，响应体会被丢掉，白白多一个 RTT。
+///
 /// 支持子目录部署（http://host:81/sub → 路径自动加 /sub 前缀）。
 class ServerEndpoint {
   ServerEndpoint({
@@ -11,30 +11,19 @@ class ServerEndpoint {
     required this.host,
     this.port,
     this.basePath = '',
-    this.schemeInferred = false,
   });
 
   final String scheme;
   final String host;
   final int? port;
   final String basePath;
-  final bool schemeInferred;
 
   bool get isSecure => scheme == 'https';
-  bool get isIp => RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host);
 
   String get origin {
     final p = port == null ? '' : ':$port';
     return '$scheme://$host$p$basePath';
   }
-
-  ServerEndpoint withScheme(String s) => ServerEndpoint(
-        scheme: s,
-        host: host,
-        port: s == 'http' && port == 443 ? 80 : port,
-        basePath: basePath,
-        schemeInferred: false,
-      );
 
   Uri build(String absolutePath, [Map<String, dynamic>? query]) {
     final clean = <String, String>{};
@@ -60,13 +49,12 @@ class ServerEndpoint {
 
   Uri get startup => plugin('v1.main/startup');
 
+  /// 只接受带明确 scheme 的地址；缺 scheme 直接报错，不再猜测。
   static ServerEndpoint parse(String raw) {
-    var s = raw.trim().replaceAll(RegExp(r'\s+'), '');
+    final s = raw.trim().replaceAll(RegExp(r'\s+'), '');
     if (s.isEmpty) throw const FormatException('服务器地址不能为空');
-    var inferred = false;
     if (!s.contains('://')) {
-      s = 'https://$s';
-      inferred = true;
+      throw const FormatException('服务器地址必须写清 http:// 或 https://');
     }
     final u = Uri.parse(s);
     if (u.scheme != 'http' && u.scheme != 'https') {
@@ -80,46 +68,7 @@ class ServerEndpoint {
       host: u.host,
       port: u.hasPort ? u.port : null,
       basePath: bp,
-      schemeInferred: inferred,
     );
-  }
-
-  /// 任何 HTTP 响应都算「主机可达」：插件未装时返回 404/HTML
-  /// 也能说明 scheme + host + port 组合是对的。
-  Future<bool> probe(Dio dio) async {
-    try {
-      final r = await dio.getUri(
-        startup,
-        options: Options(
-          validateStatus: (_) => true,
-          receiveTimeout: const Duration(seconds: 6),
-          sendTimeout: const Duration(seconds: 6),
-          responseType: ResponseType.plain,
-        ),
-      );
-      return r.statusCode != null && r.statusCode! < 500;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// 自动适配：显式 scheme 直接用；IP + https 失败自动降级 http；
-  /// 裸地址按 https → http 依次探测；都失败保留首选交给上层提示。
-  static Future<ServerEndpoint> resolve(String raw, Dio dio) async {
-    final e = parse(raw);
-    if (!e.schemeInferred) {
-      if (await e.probe(dio)) return e;
-      if (e.isSecure && e.isIp) {
-        final fb = e.withScheme('http');
-        if (await fb.probe(dio)) return fb;
-      }
-      return e;
-    }
-    for (final s in <String>['https', 'http']) {
-      final c = e.withScheme(s);
-      if (await c.probe(dio)) return c;
-    }
-    return e.withScheme('http');
   }
 
   @override

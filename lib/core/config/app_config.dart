@@ -3,7 +3,8 @@
 /// 界面上不提供、也不展示任何服务器地址；用户装完打开就是自己的 App。
 /// 以后要换站，只改 baseUrl 这一行，重新打包即可。
 class AppConfig {
-  /// 内置服务地址。任何页面都不会把它当文字显示出来。
+  /// 内置服务地址，scheme 必须写清（http / https）。
+  /// 冷启动直接使用，不做地址探测；任何页面都不会把它当文字显示出来。
   static const String baseUrl = 'http://ys.qist.top:81';
 
   static const String appName = '旗星影视';

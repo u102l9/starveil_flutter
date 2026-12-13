@@ -31,9 +31,11 @@ class _AppShellState extends State<AppShell> {
         path: ApiPaths.vodList,
         showFilters: true,
         mode: BrowseMode.vod,
+        cacheKey: 'browse',
       ),
     ),
-    GenericPage(GenericConfig(title: '排行榜', path: ApiPaths.vodRankAll)),
+    GenericPage(GenericConfig(
+        title: '排行榜', path: ApiPaths.vodRankAll, cacheKey: 'rank')),
     const UserPage(),
   ];
 

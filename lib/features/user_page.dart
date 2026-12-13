@@ -5,6 +5,7 @@ import '../core/config/app_config.dart';
 import '../core/network/api_paths.dart';
 import '../core/network/api_response.dart';
 import '../models/entities.dart';
+import '../shared/avatar_image.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../shared/ui/kit.dart';
@@ -116,7 +117,11 @@ class _ProfileCard extends StatelessWidget {
               child: user.portrait.isEmpty
                   ? Icon(Icons.person_rounded, size: 30, color: scheme.onSecondaryContainer)
                   : ClipOval(
-                      child: PosterImage(url: resolveImage(user.portrait, origin), radius: 0),
+                      child: AvatarImage(
+                        url: resolveImage(user.portrait, origin),
+                        size: 56,
+                        placeholder: Icon(Icons.person_rounded, size: 30, color: scheme.onSecondaryContainer),
+                      ),
                     ),
             ),
             const SizedBox(width: Spacing.lg),

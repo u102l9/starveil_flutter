@@ -65,6 +65,16 @@ class QixingApi {
 
   // 启动 / 首页
   Future<ApiEnvelope> startup() => call(ApiPaths.startup);
+  /// 冷启动聚合预加载：后端一次返回 config/home/browse/rank 四页数据。
+  /// 单独刷新某一页时仍走上面那些单接口，不走这里。
+  Future<ApiEnvelope> preload({Duration? timeout}) => call(
+        ApiPaths.preload,
+        options: Options(
+          connectTimeout: const Duration(seconds: 8),
+          receiveTimeout: timeout ?? const Duration(seconds: 10),
+          sendTimeout: const Duration(seconds: 10),
+        ),
+      );
   Future<ApiEnvelope> category([Map<String, dynamic>? q]) =>
       call(ApiPaths.category, query: q);
   Future<ApiEnvelope> banner() => call(ApiPaths.banner);

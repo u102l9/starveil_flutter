@@ -39,6 +39,8 @@ final class Kernel
     private const ROUTES = [
         'main' => [
             'getStartup',
+            // 冷启动聚合预加载（一次拿回各页缓存数据）
+            'getPreload',
             'getVersion',
             'getBanner',
             'getFeatured',

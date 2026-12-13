@@ -52,3 +52,6 @@ dependency_overrides:
 
 flutter:
   uses-material-design: true
+  # 开屏品牌图（1440x3200 QHD，Flutter 首帧即展示，不依赖网络）
+  assets:
+    - assets/splash/

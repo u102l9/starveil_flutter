@@ -210,8 +210,9 @@ def main():
         rel = str(f.relative_to(ROOT))
         t = f.read_text(encoding='utf-8')
         # 状态/数据类不渲染 UI，跳过
+        # 状态/数据类不渲染 UI；开屏页是纯品牌图，刻意不接设计系统与氛围底
         if f.name in ('room_client.dart', 'room_player_host.dart',
-                       'generic_page.dart'):
+                       'generic_page.dart', 'splash_page.dart'):
             continue
         if 'ui/kit.dart' not in t:
             no_import.append(rel)
@@ -264,6 +265,7 @@ def main():
                'url_launcher', 'path_provider', 'intl', 'sdk',
                'cupertino_icons', 'flutter_localizations',
                'flutter_lints', 'package_info_plus',
+               'assets',  # flutter: 下的资源清单，不是依赖
                'screen_brightness_android'}
     extra = [d for d in deps if d not in allowed]
     ok(not extra, f'pubspec 零新增 UI/特效依赖（多出 {extra}）')

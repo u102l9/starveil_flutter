@@ -5,6 +5,8 @@ class ApiPaths {
 
   // 启动与配置
   static const startup = 'v1.main/startup';
+  /// 冷启动预加载：一次拿回各页数据（与单页刷新用的单接口不同）。
+  static const preload = 'v1.main/preload';
   static const category = 'v1.main/category';
   static const banner = 'v1.main/banner';
   static const links = 'v1.main/links';
@@ -93,7 +95,7 @@ class ApiPaths {
   static const cmsDanmakuSend = 'danmaku/send';
 
   static const List<String> all = <String>[
-    startup, category, banner, links, featured, hot, guess, push, messages,
+    startup, preload, category, banner, links, featured, hot, guess, push, messages,
     messageRead, version, vodList, vodTypes, vodFilters, vodSources, vodDetail,
     vodRankAll, vodRank, playUrl, vodParse, vodProgress, topicList, topicDetail,
     liveList, login, register, registerSms, deviceLogin, findPassSms, findPass,

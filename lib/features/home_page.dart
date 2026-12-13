@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../core/cache/page_cache.dart';
 import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_paths.dart';
@@ -13,7 +14,28 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import 'generic_page.dart';
 
-Future<Map<String, ApiEnvelope>> _load(QixingApi api) async {
+/// 首页缓存的 7 个区块 key，顺序与 _load 的 Future.wait 一致。
+const List<String> _homeKeys = <String>[
+  'banner', 'category', 'featured', 'hot', 'guess', 'rank', 'library'
+];
+
+/// 首次进入：直接读 home 页缓存（不发网络）。
+/// 用户在这一页刷新：走 7 个单接口，成功后只覆盖 home 这一份缓存。
+Future<Map<String, ApiEnvelope>> _load(
+  QixingApi api,
+  PageCache cache, {
+  bool refresh = false,
+}) async {
+  if (!refresh) {
+    final CachedPage? c = await cache.read('home');
+    if (c != null) {
+      return <String, ApiEnvelope>{
+        for (final String k in _homeKeys)
+          if (c.data[k] is Map) k: ApiEnvelope(asMap(c.data[k]), 200),
+      };
+    }
+  }
+
   Future<ApiEnvelope> safe(Future<ApiEnvelope> f) async {
     try {
       return await f;
@@ -31,7 +53,7 @@ Future<Map<String, ApiEnvelope>> _load(QixingApi api) async {
     safe(api.vodRankAll()),
     safe(api.vod(<String, dynamic>{'page': 1, 'limit': 40})),
   ]);
-  return <String, ApiEnvelope>{
+  final Map<String, ApiEnvelope> data = <String, ApiEnvelope>{
     'banner': r[0],
     'category': r[1],
     'featured': r[2],
@@ -40,6 +62,12 @@ Future<Map<String, ApiEnvelope>> _load(QixingApi api) async {
     'rank': r[5],
     'library': r[6],
   };
+  // 缓存的是后端返回的数据 JSON（里面带海报链接），不缓存图片文件。
+  await cache.write('home', <String, dynamic>{
+    for (final MapEntry<String, ApiEnvelope> e in data.entries) e.key: e.value.raw,
+  });
+  if (refresh) cache.markUserRefreshed('home');
+  return data;
 }
 
 const Map<String, String> _labels = <String, String>{
@@ -74,6 +102,13 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _refreshKey = 0;
+  bool _refresh = false;
+
+  /// 用户在这一页主动刷新：走单接口，并只更新 home 这一页缓存。
+  void _triggerRefresh() {
+    _refresh = true;
+    setState(() => _refreshKey++);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,7 +124,7 @@ class _HomePageState extends State<HomePage> {
           ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => setState(() => _refreshKey++),
+            onPressed: _triggerRefresh,
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
@@ -99,15 +134,34 @@ class _HomePageState extends State<HomePage> {
       ),
       body: AmbientBackdrop(
         child: api == null
-            ? const ErrorState('未连接服务器')
-            : RefreshIndicator(
+            ? (state.status == BootStatus.failed
+                ? ErrorState(state.error ?? '未连接服务器',
+                    onRetry: () {
+                      context.read<AppState>().retry();
+                    })
+                : const LoadingState())
+            // 无缓存首次加载：加载动画，等后台聚合预加载完成
+            : state.firstLoadPending
+                ? const LoadingView(label: '首次加载数据…')
+                // 无缓存且后台失败：给重试入口，不静默空白
+                : (!state.hasCache && state.preloadError != null)
+                    ? ErrorState(state.preloadError ?? '首次加载失败',
+                        onRetry: () {
+                          context.read<AppState>().retry();
+                        })
+                    : RefreshIndicator(
                 onRefresh: () async {
-                  setState(() => _refreshKey++);
+                  _triggerRefresh();
                   await Future<void>.delayed(const Duration(milliseconds: 420));
                 },
                 child: AsyncList<Map<String, ApiEnvelope>>(
-                  reloadKey: _refreshKey,
-                  loader: () => _load(api),
+                  // dataVersion 变化 = 无缓存首次加载完成，重新读一次刚写好的缓存
+                  reloadKey: '${_refreshKey}_${state.dataVersion}',
+                  loader: () {
+                    final bool r = _refresh;
+                    _refresh = false;
+                    return _load(api, state.cache, refresh: r);
+                  },
                   builder: (BuildContext c, Map<String, ApiEnvelope> data) =>
                       _HomeBody(data: data, origin: state.origin, state: state),
                 ),

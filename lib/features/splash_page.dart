@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import '../core/config/app_config.dart';
 import '../state/app_state.dart';
-import '../shared/ui/kit.dart';
-import '../theme.dart';
 
+/// 开屏：只展示品牌开屏图，按数据就绪情况进首页。
+///
+/// - 后台预加载已拿到数据：最短展示 1.5s 后直接进首页；
+/// - 没拿到数据：最长等 6s，到点直接进首页（有旧缓存用旧缓存，
+///   无缓存由首页首次加载动画继续等，加载任务始终在后台跑）。
+///
+/// 开屏本身没有加载圈 / 失败重试样式，也不阻塞后台预加载。
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
   @override
@@ -13,78 +17,37 @@ class SplashPage extends StatefulWidget {
 }
 
 class _SplashPageState extends State<SplashPage> {
+  /// 数据就绪时的品牌图展示时长。
+  static const Duration _minDisplay = Duration(milliseconds: 1500);
+  /// 数据没就绪时的最长开屏时间，从首帧算起。
+  static const Duration _maxWait = Duration(seconds: 6);
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _route());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _enter());
   }
 
-  void _route() {
-    final s = context.read<AppState>();
-    if (s.status == BootStatus.ready) {
-      context.go('/shell');
-      return;
+  Future<void> _enter() async {
+    final DateTime start = DateTime.now();
+    await Future<void>.delayed(_minDisplay);
+    while (mounted && DateTime.now().difference(start) < _maxWait) {
+      if (context.read<AppState>().preloadDone) break;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
     }
-    if (s.status == BootStatus.loading) {
-      Future.delayed(const Duration(milliseconds: 260), () {
-        if (mounted) _route();
-      });
-    }
+    if (mounted) context.go('/shell');
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    final bool failed = s.status == BootStatus.failed;
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      body: AmbientBackdrop(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Spacing.xl),
-            child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Container(
-                width: 84,
-                height: 84,
-                decoration: BoxDecoration(
-                  color: scheme.primary,
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: Icon(Icons.play_arrow_rounded, size: 48, color: scheme.onPrimary),
-              ),
-              const SizedBox(height: Spacing.xl),
-              Text(
-                AppConfig.appName,
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: scheme.onSurface),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                AppConfig.slogan,
-                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: Spacing.xxl),
-              if (!failed)
-                const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.4))
-              else ...<Widget>[
-                Text('内容暂时加载不出来', style: TextStyle(fontSize: 14, color: scheme.onSurface)),
-                const SizedBox(height: 6),
-                Text('检查一下网络，稍后再试', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                const SizedBox(height: Spacing.lg),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await context.read<AppState>().retry();
-                    if (mounted) _route();
-                  },
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('重新加载'),
-                ),
-              ],
-            ],
-          ),
+    return const Scaffold(
+      backgroundColor: Color(0xFFEFE7D8), // 图标底色，避免首帧闪白
+      body: SizedBox.expand(
+        child: Image.asset(
+          'assets/splash/splash.png',
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.low, // 1440x3200 大图，优先解码速度
         ),
-      ),
       ),
     );
   }

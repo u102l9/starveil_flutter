@@ -13,6 +13,7 @@ class GenericConfig {
     this.method = 'GET',
     this.subtitle,
     this.showFilters,
+    this.cacheKey,
   });
 
   final String title;
@@ -21,6 +22,8 @@ class GenericConfig {
   final String method;
   final String? subtitle;
   final bool? showFilters;
+  /// 该页数据缓存 key；为空表示不缓存（「我的」相关列表页）。
+  final String? cacheKey;
 
   static const List<String> _vodPaths = <String>[
     ApiPaths.vodList,
@@ -41,6 +44,7 @@ class GenericConfig {
       query: query,
       method: method,
       showFilters: showFilters ?? (path == ApiPaths.vodList),
+      cacheKey: cacheKey,
       mode: isTypes
           ? BrowseMode.types
           : isRankAll

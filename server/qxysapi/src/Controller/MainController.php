@@ -11,6 +11,7 @@ use Qxys\Api\Repo\Blocks;
 use Qxys\Api\Repo\Featured;
 use Qxys\Api\Repo\Links;
 use Qxys\Api\Repo\Push;
+use Qxys\Api\Service\Preload;
 use Qxys\Api\Service\Startup;
 use Qxys\Api\Service\Update;
 
@@ -19,6 +20,18 @@ final class MainController extends BaseController
     public function getStartup(): void
     {
         Json::ok((new Startup($this->userId()))->payload());
+    }
+
+    /**
+     * `GET v1.main/preload` —— 冷启动聚合预加载。
+     *
+     * 只在客户端 config 缓存过期（24h）或首次安装时调用，一次返回
+     * config / home / browse / rank 四页缓存所需的全部数据；客户端按页分别落盘。
+     * 与「用户单独刷新一页」的单接口是两条路径，互不影响。
+     */
+    public function getPreload(): void
+    {
+        Json::ok((new Preload($this->userId()))->payload());
     }
 
     /**

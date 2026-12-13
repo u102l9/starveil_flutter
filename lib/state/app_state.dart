@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:dio/dio.dart';
+import '../core/cache/avatar_cache.dart';
+import '../core/cache/page_cache.dart';
 import '../core/config/app_config.dart';
 import '../core/config/endpoint.dart';
 import '../core/config/play_source.dart';
@@ -9,6 +10,14 @@ import '../core/network/api_response.dart';
 enum BootStatus { loading, ready, failed }
 
 /// 独立版状态：地址写死在 AppConfig，界面上不出现任何服务器字样。
+///
+/// 冷启动分两条路：
+///   - config 缓存未过期（24h）：直接读本地各页缓存，不发任何网络请求；
+///   - config 缓存过期 / 不存在：调聚合接口 v1.main/preload 一次拿回全站数据，
+///     按页写入各自缓存，再进首页。
+/// 用户在某一页主动刷新时，由该页走自己的单接口并只更新自己那份缓存。
+///
+/// 「我的」页不在缓存名单里：登录资料每次冷启动都重新取，不落盘。
 ///
 /// 登录态修复：以前登录接口成功了但 AppState 不发通知，AppShell 的
 /// IndexedStack 里 UserPage 的 AsyncList 一直握着首次那个 401 future，
@@ -20,6 +29,25 @@ class AppState extends ChangeNotifier {
   ServerEndpoint? endpoint;
   QixingApi? api;
   Map<String, dynamic> startupData = <String, dynamic>{};
+
+  /// 按页拆分的数据缓存（仅 JSON，不含图片文件）。
+  final PageCache cache = PageCache();
+
+  /// 本次启动的后台预加载任务是否结束（失败也会置 true）。
+  /// 开屏据此决定 1.5s 正常进首页，还是最长 6s 超时进首页。
+  bool preloadDone = false;
+  String? preloadError;
+
+  /// 启动时是否存在过缓存（哪怕已过期）。有缓存就走「旧缓存 + 后台静默更新」，
+  /// 无缓存走「首次加载动画，等后台加载完」。
+  bool hasCache = false;
+
+  /// 无缓存首次加载中：首页显示首次加载动画，等后台任务完成。
+  bool firstLoadPending = false;
+
+  /// 无缓存首次加载完成后 +1，让已挂载的页面重新读一次刚写好的缓存。
+  /// 有缓存的「后台静默更新」不 bump：本次会话继续用旧缓存，下次打开生效。
+  int dataVersion = 0;
 
   /// 登录态版本号。任何登录/登出/资料变化都自增，页面据此重建。
   int authVersion = 0;
@@ -88,7 +116,7 @@ class AppState extends ChangeNotifier {
   }
   String get backdropPoster => posters.isEmpty ? '' : posters.first;
 
-  /// 片库筛选项元数据（v1.vod/filters 会刷新这里）。
+  /// 片库筛选项元数据（分类页刷新后会覆盖这里）。
   Map<String, dynamic> filtersMeta = <String, dynamic>{};
 
   int get todayUpdates =>
@@ -99,41 +127,121 @@ class AppState extends ChangeNotifier {
   String get contactEmail => '${startupPayload['contact_email'] ?? ''}'.trim();
   String get supportUrl => '${startupPayload['support_url'] ?? ''}'.trim();
 
+  /// 取某一页的缓存数据；页面首次展示用它，用户刷新时才走网络。
+  Future<Map<String, dynamic>?> pageData(String key) async =>
+      (await cache.read(key))?.data;
+
   Future<void> init() async {
     status = BootStatus.loading;
     error = null;
+    preloadDone = false;
+    preloadError = null;
+    hasCache = false;
+    firstLoadPending = false;
     notifyListeners();
     try {
-      final ep = await ServerEndpoint.resolve(
-        AppConfig.baseUrl,
-        Dio(BaseOptions(
-          connectTimeout: const Duration(seconds: 6),
-          validateStatus: (_) => true,
-          responseType: ResponseType.plain,
-        )),
-      );
-      final client = QixingApi(ep);
+      // 地址写死且写清了 scheme（http://ys.qist.top:81），
+      // 不再做 ServerEndpoint.resolve 的探测请求：那一次请求打的正是 startup，
+      // 响应体直接丢掉，纯属多一个 RTT。
+      final ServerEndpoint ep = ServerEndpoint.parse(AppConfig.baseUrl);
+      final QixingApi client = QixingApi(ep);
       await client.restore();
       endpoint = ep;
       api = client;
-      try {
-        startupData = (await client.startup()).raw;
-      } catch (_) {
-        startupData = <String, dynamic>{};
+
+      // 启动只看 config 这一页的时间戳；同时确认是否存在过任意一份缓存。
+      final CachedPage? cfg = await cache.read('config');
+      bool any = cfg != null;
+      if (!any) {
+        for (final String k in PageCache.pages) {
+          if (await cache.read(k) != null) {
+            any = true;
+            break;
+          }
+        }
       }
-      try {
-        filtersMeta = asMap((await client.vodFilters()).payload);
-      } catch (_) {
-        filtersMeta = <String, dynamic>{};
+      hasCache = any;
+      if (cfg != null) _applyConfig(cfg.data);
+
+      if (cfg != null && cfg.isFresh(PageCache.ttl)) {
+        // 缓存未过期：不发网络，进 App 直接展示各页缓存。
+        status = BootStatus.ready;
+        preloadDone = true;
+      } else {
+        // 缓存过期或首次安装：聚合预加载放到后台跑，开屏不干等。
+        status = BootStatus.ready;
+        firstLoadPending = !any;
+        _startBackgroundPreload(client, hasCache: any);
       }
-      status = BootStatus.ready;
-      // 冷启动也拉一次资料：已登录用户不必先点一次登录才看到「我的」。
+      notifyListeners();
+      // 「我的」页不缓存：每次冷启动重新取用户资料。
       await refreshUser();
     } catch (e) {
       error = '$e';
       status = BootStatus.failed;
+      preloadDone = true;
+      firstLoadPending = false;
       notifyListeners();
     }
+  }
+
+  /// 后台跑聚合预加载：成功只写缓存，有旧缓存时不通知页面（下次打开生效）；
+  /// 无缓存时 bump dataVersion，让首页结束首次加载动画、读新缓存渲染。
+  void _startBackgroundPreload(QixingApi client, {required bool hasCache}) {
+    _runBackground(client, hasCache);
+  }
+
+  Future<void> _runBackground(QixingApi client, bool hadCache) async {
+    try {
+      await _runPreload(client, background: true);
+      preloadError = null;
+    } catch (e) {
+      preloadError = '$e';
+    } finally {
+      preloadDone = true;
+      firstLoadPending = false;
+      if (!hadCache) dataVersion++;
+      notifyListeners();
+    }
+  }
+
+  /// 聚合接口一次拿回全站数据，按页分别写入各自缓存。
+  /// [background] = true 时跳过用户中途刷新过的页，不覆盖较新的单接口结果。
+  Future<void> _runPreload(QixingApi client, {bool background = false}) async {
+    final ApiEnvelope env = await client.preload();
+    final Map<String, dynamic> groups = asMap(env.payload);
+    Map<String, dynamic> newConfig = <String, dynamic>{};
+    for (final String key in PageCache.pages) {
+      final dynamic v = groups[key];
+      if (v is! Map) continue;
+      final Map<String, dynamic> data = asMap(v);
+      if (key == 'config') newConfig = data;
+      if (background && cache.wasUserRefreshed(key)) continue;
+      await cache.write(key, data);
+    }
+    if (newConfig.isNotEmpty && !background) _applyConfig(newConfig);
+  }
+
+  /// config 页缓存内容：{'startup': envelope raw, 'filters': envelope raw}
+  void _applyConfig(Map<String, dynamic> d) {
+    startupData = asMap(d['startup']);
+    final Map<String, dynamic> f = asMap(d['filters']);
+    final dynamic payload = f['data'];
+    filtersMeta = asMap(payload is Map ? payload : f);
+  }
+
+  /// 手动触发一次聚合预加载（例如设置里「重新同步」）。
+  Future<void> preloadNow() async {
+    final QixingApi? client = api;
+    if (client == null) return;
+    try {
+      await _runPreload(client);
+      preloadError = null;
+      dataVersion++;
+    } catch (e) {
+      preloadError = '$e';
+    }
+    notifyListeners();
   }
 
   Future<void> retry() => init();
@@ -154,11 +262,19 @@ class AppState extends ChangeNotifier {
 
   Future<void> signIn(String name, String pwd) async {
     await api!.login(name, pwd);
-    await refreshUser();
+    await _afterAuthChange();
   }
 
   Future<void> signInDevice(String token) async {
     await api!.deviceLogin(token);
+    await _afterAuthChange();
+  }
+
+  /// 登录态变了，startup 里的 VIP 广告屏蔽 / 未读数与身份相关：
+  /// 清掉 config 缓存，下次启动自然会重新跑一次聚合预加载。
+  Future<void> _afterAuthChange() async {
+    await cache.clear('config');
+    await AvatarCache.instance.clear();
     await refreshUser();
   }
 
@@ -171,6 +287,8 @@ class AppState extends ChangeNotifier {
     await api?.logout();
     _user = null;
     clearFavs();
+    await cache.clear('config');
+    await AvatarCache.instance.clear();
     authVersion++;
     notifyListeners();
   }

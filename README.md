@@ -9,6 +9,7 @@
 lib/                          Flutter 全部页面与网络层
 ci/                           构建脚本、内置正式签名、Android 资源模板与双端图标
 installer.iss                 Windows 安装包脚本（Inno Setup）
+docs/preload_cache.md        数据缓存与冷启动聚合预加载契约
 server/qxysapi/               旗星后端插件源码（部署到站点 addons/qxysapi/）
 server/icciu_api.php          站点根入口（部署到站点根目录）
 pubspec.yaml / analysis_options.yaml
@@ -32,6 +33,11 @@ flutter build windows --release   # Windows 上
 `android/` 与 `windows/` 平台骨架由 CI 用 `flutter create --org com.qxys --project-name fs` 生成，仓库里不放；`ci/` 下是生成后覆盖进去的资源与签名。
 
 应用图标统一放在 `ci/`：Android 各密度 `mipmap-*` 在 `ci/android/app/src/main/res/`，Windows 多尺寸 ico 在 `ci/windows/app_icon.ico`，商店展示图在 `ci/icons/`。CI 生成骨架后会覆盖默认图标（安装包图标由 `installer.iss` 的 `SetupIconFile` 引用）。
+
+## 数据加载
+
+冷启动不再做地址探测：地址写死在 `AppConfig.baseUrl`（明确 `http://`）。
+先在开屏图期间检查 `config` 缓存是否过期（24h）：未过期直接展示本地各页缓存，过期则调一次 `v1.main/preload` 聚合接口拿回全站数据并按页写入缓存；用户单页刷新走各自单接口、只更新那一页缓存。开屏数据就绪 1.5s 进首页、未就绪最长 6s；过期有旧缓存时后台静默更新下次生效，首次安装显示加载动画。「我的」页数据不缓存，缓存放 App 私有内部目录，头像图片单独落盘，详见 `docs/preload_cache.md`。
 
 ## 身份与包名
 

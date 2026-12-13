@@ -5,6 +5,9 @@
 # 客户端 Dart
 lib/app.dart
 lib/core/config/app_prefs.dart
+lib/core/cache/page_cache.dart
+lib/core/cache/avatar_cache.dart
+lib/shared/avatar_image.dart
 lib/core/network/api_client.dart
 lib/core/network/api_paths.dart
 lib/features/browse_page.dart
@@ -42,6 +45,7 @@ server/qxysapi/src/Controller/WatchController.php
 server/qxysapi/src/Kernel.php
 server/qxysapi/src/Repo/Vods.php
 server/qxysapi/src/Support/PlaySourceConfig.php
+server/qxysapi/src/Service/Preload.php
 server/qxysapi/src/Watch/RoomStore.php
 server/qxysapi/tests/room_store_test.php
 server/qxysapi/ws/room_server.php

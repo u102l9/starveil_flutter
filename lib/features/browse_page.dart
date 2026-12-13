@@ -27,6 +27,7 @@ class BrowseConfig {
     this.showFilters = false,
     this.mode = BrowseMode.vod,
     this.pageSize = 20,
+    this.cacheKey,
   });
 
   final String title;
@@ -37,6 +38,8 @@ class BrowseConfig {
   final bool showFilters;
   final BrowseMode mode;
   final int pageSize;
+  /// 该页数据缓存 key；为空表示不缓存（「我的」相关的列表页都不传）。
+  final String? cacheKey;
 }
 
 enum BrowseMode { vod, types, rows, grouped }
@@ -125,6 +128,10 @@ class _BrowsePageState extends State<BrowsePage> {
   bool _hasMore = true;
   String? _error;
 
+  /// 首屏元数据原始 JSON（只缓存数据，不缓存图片文件）。
+  dynamic _typesRaw = <dynamic>[];
+  Map<String, dynamic> _metaRaw = <String, dynamic>{};
+
   @override
   void initState() {
     super.initState();
@@ -166,9 +173,29 @@ class _BrowsePageState extends State<BrowsePage> {
 
   Future<void> _bootstrap() async {
     final AppState state = context.read<AppState>();
+    // 无缓存首次安装：等后台聚合预加载写完缓存再读，避免与单接口重复拉数据。
+    // 最多等 4s；后台失败就退回下面的单接口兜底。
+    if (widget.cfg.cacheKey != null && state.firstLoadPending) {
+      for (int i = 0; i < 40 && mounted; i++) {
+        if (context.read<AppState>().preloadDone) break;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      if (mounted) setState(() {});
+    }
+    // 首次进入：本页缓存存在就直接展示，不发任何网络请求。
+    // 用户在这一页刷新时才走单接口并更新本页缓存。
+    final String? key = widget.cfg.cacheKey;
+    if (key != null) {
+      final Map<String, dynamic>? snap = await state.pageData(key);
+      if (snap != null && _restore(snap)) {
+        if (mounted) setState(() {});
+        return;
+      }
+    }
     if (widget.cfg.showFilters) {
       try {
         final env = await state.api!.vodTypes();
+        _typesRaw = env.payload;
         final List<Map<String, dynamic>> rows = asMapList(env.payload);
         _types = TypeItem.parse(env.payload);
         // 一级分类（type_pid == 0）才是顶部那一排大类；站点全部平铺时退化为全量。
@@ -191,6 +218,53 @@ class _BrowsePageState extends State<BrowsePage> {
     if (mounted) setState(() {});
     await _load(reset: true);
   }
+
+  /// 从本页缓存快照恢复首屏；数据不合法就返回 false，退回网络加载。
+  bool _restore(Map<String, dynamic> j) {
+    final dynamic rows = j['rows'];
+    if (rows is! List || rows.isEmpty) return false;
+    _rows = rows.map((dynamic e) => asMap(e)).toList();
+    final int total = int.tryParse('${j['total'] ?? 0}') ?? 0;
+    final Map<String, dynamic> f = asMap(j['filters']);
+    _filters.clear();
+    f.forEach((String k, dynamic v) => _filters[k] = '$v');
+    _topId = int.tryParse('${j['topId'] ?? 0}') ?? 0;
+    _topName = '${j['topName'] ?? ''}';
+    _typesRaw = j['types'];
+    _types = TypeItem.parse(_typesRaw);
+    final List<TypeItem> top = <TypeItem>[];
+    for (final Map<String, dynamic> r in asMapList(_typesRaw)) {
+      final int pid = int.tryParse('${r['type_pid'] ?? 0}') ?? 0;
+      if (pid == 0) {
+        final int id = int.tryParse('${r['type_id'] ?? r['id'] ?? 0}') ?? 0;
+        final String name = (r['type_name'] ?? r['name'] ?? '').toString();
+        if (id > 0 && name.isNotEmpty) top.add(TypeItem(id, name));
+      }
+    }
+    _topTypes = top.isNotEmpty ? top : _types;
+    _metaRaw = asMap(j['meta']);
+    _meta = FilterMeta.fromJson(_metaRaw);
+    final bool groupedOnce = widget.cfg.mode == BrowseMode.grouped;
+    final bool more = total > 0
+        ? widget.cfg.pageSize < total
+        : _rows.length >= widget.cfg.pageSize;
+    _hasMore = groupedOnce ? false : more;
+    _page = 2;
+    _first = false;
+    _loading = false;
+    return true;
+  }
+
+  /// 首屏快照：全是后端返回的数据 JSON（里面的海报 / 头像链接只是字符串）。
+  Map<String, dynamic> _snapshot(int total) => <String, dynamic>{
+        'rows': _rows,
+        'total': total,
+        'filters': Map<String, String>.from(_filters),
+        'topId': _topId,
+        'topName': _topName,
+        'types': _typesRaw,
+        'meta': _metaRaw,
+      };
 
   Map<String, dynamic> _query(int page) {
     final q = <String, dynamic>{
@@ -240,6 +314,13 @@ class _BrowsePageState extends State<BrowsePage> {
         _loading = false;
         _first = false;
       });
+      // 只在 reset 的首屏请求成功后写缓存：翻页不覆盖缓存，
+      // 用户在筛选 / 下拉刷新时才是"刷新这一页的数据"。
+      final String? key = widget.cfg.cacheKey;
+      if (key != null && reset) {
+        await state.cache.write(key, _snapshot(total));
+        state.cache.markUserRefreshed(key);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -262,6 +343,7 @@ class _BrowsePageState extends State<BrowsePage> {
       final env = await state.api!.vodFilters(
           type: _topId, typeName: _topName);
       final Map<String, dynamic> j = asMap(env.payload);
+      _metaRaw = j;
       _meta = FilterMeta.fromJson(j);
       state.filtersMeta = j;
       if (mounted) setState(() {});
