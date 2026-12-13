@@ -708,18 +708,24 @@ final class Vods
     }
 
     /**
-     * 播放源还原。
+     * 播放源还原（**详情只下发元数据，不下发任何播放地址**）。
      *
-     * 结构：`[{sid,from,url_count,urls:[{nid,name,url}],player_info}]`。
-     * `player_info` 是全站配置（解析站模板、直链正则、请求头），存在 setting 里，
-     * 历史版本是后端按源下发，这里简化为全站一份——要按源区分再加列。
+     * 结构：`[{sid,from,source_key,source_name,source_sort,source:{key,name,sort},
+     * url_count,urls:[{nid,name}]}]`。
      *
-     * **地址逐集判**，不按整剧一刀切：单集购买与单集广告解锁只放开那一集，其余照旧
-     * 锁着或只给试看。判定与 `v1.vod/playUrl` 同源（`Playback::unlockedEpisodes()`），
-     * 所以同一个 nid 在播放页与播放接口的结论一致；整剧已放行时不逐集再查。
+     * 用户口径：拿影片数据时后端只能给剧集名称；点播放时客户端再请求
+     * `v1.vod/parse`，服务器在那里过闸门、按线路配置决定是否解析，
+     * 只回最终可播地址。所以这里：
+     *   - `urls[].url` 不写入响应（原始地址、CDN 签名地址都不给）；
+     *   - `source_mode` / `source_ua` / `source_parse_api` / `source` 里的
+     *     mode / ua / parse_api、`player_info`（含 parse2）全部不下发——
+     *     **解析接口无论如何都不能传到前端**；
+     *   - `play_locked` / `trysee_seconds` 仍由 [detail] 按闸门给出，客户端只用它
+     *     做付费墙提示，不参与取地址。
      *
-     * 每集单独签名：`us` 逐集不同；`self` 模式的 `nid` 也逐集不同，所以同目录下的相邻集
-     * 即使共用 Dir 也不能互相顶用。
+     * 付费闸门不做逐集预判定（原来这里跑 `unlockedNids` + `episodeUrl` 只为填
+     * `urls[].url`），省掉每个详情请求的两条批量查询与逐集签名；真正的按集判定
+     * 统一在 `v1.vod/parse` / `v1.vod/playUrl` 里做，口径仍是 [Playback]。
      *
      * @param array<string,mixed> $row
      * @param array{mode:string,trysee_seconds:int} $gate
@@ -727,54 +733,34 @@ final class Vods
      */
     private function playSources(array $row, array $gate, ?int $userId, Playback $playback): array
     {
-        $playerInfo = Setting::playerInfo();
-        $mode = (string)$gate['mode'];
-        $exper = $mode === 'cdn_preview' ? max(0, (int)$gate['trysee_seconds']) : 0;
-        $cdn = CdnUrlSigner::fromSettings();
         $groups = $this->playGroups($row);
-        $unlocked = $this->unlockedNids($groups, $mode, (int)$row['vod_id'], $userId, $playback);
 
         $sources = [];
-        $vodId = (int)$row['vod_id'];
         foreach ($groups as $group) {
-            // 后台「播放线路」页把 from 映射成中文名，并配好 direct/parse、UA、解析接口。
-            // 详情里一并下发，客户端播放源横排与播放器都用同一份配置。
+            // 后台「播放线路」页把 from 映射成中文名并配好排序；这里只取
+            // 展示用的白名单字段，不碰解析配置。
             $sourceKey = (string)$group['from'];
             $sourceCfg = PlaySourceConfig::of($sourceKey);
             $episodes = [];
             foreach ($group['urls'] as $episode) {
-                $nid = (int)$episode['nid'];
-                // 单独买过 / 看完广告的那几集按已解锁口径下发（exper = 0），其余沿用整剧口径
-                $episodeMode = ($unlocked[$nid] ?? false) ? 'free' : $mode;
-                $episode['url'] = $this->episodeUrl(
-                    (string)$episode['url'],
-                    $episodeMode,
-                    $episodeMode === 'free' ? 0 : $exper,
-                    new PlayIdentity($userId, $vodId, $nid),
-                    $cdn,
-                );
-                $episodes[] = $episode;
+                $episodes[] = [
+                    'nid' => (int)$episode['nid'],
+                    'name' => (string)$episode['name'],
+                ];
             }
             $sources[] = [
                 'sid' => (int)$group['sid'],
                 'from' => $sourceKey,
                 'source_key' => $sourceKey,
                 'source_name' => $sourceCfg['name'],
-                'source_mode' => $sourceCfg['mode'],
-                'source_ua' => $sourceCfg['ua'],
-                'source_parse_api' => $sourceCfg['parse_api'],
                 'source_sort' => (int)($sourceCfg['sort'] ?? 9999),
-                'source' => $sourceCfg,
+                'source' => [
+                    'key' => (string)$sourceCfg['key'],
+                    'name' => (string)$sourceCfg['name'],
+                    'sort' => (int)($sourceCfg['sort'] ?? 9999),
+                ],
                 'url_count' => count($episodes),
                 'urls' => $episodes,
-                'player_info' => [
-                    'parse2' => (string)($playerInfo['parse2'] ?? ''),
-                    'features' => (string)($playerInfo['features'] ?? ''),
-                    'issethead' => (string)($playerInfo['issethead'] ?? ''),
-                    'headers' => (string)($playerInfo['headers'] ?? ''),
-                    'hongguo' => (string)($playerInfo['hongguo'] ?? '0'),
-                    'hongguo_match' => (string)($playerInfo['hongguo_match'] ?? ''),
-                ],
             ];
         }
         // 按后台「播放线路」的排序值升序；sid 仍跟着各自的线路走，

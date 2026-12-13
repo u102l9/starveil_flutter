@@ -122,7 +122,13 @@ final class Parser
 
     /**
      * 解析接口响应：url 就是直链。
-     * 兼容纯文本一行直链 / 多行里夹一行地址 / 常见 JSON 变体。
+     * 兼容纯文本一行直链 / 多行里夹一行地址 / 常见 JSON 变体 / 半 JSON 键值行。
+     *
+     * 抓包里真实踩过的坑：某解析站返回的不是合法 JSON，而是一行
+     * `url": "https://...m3u8?..."}`。旧 [looksLikeUrl] 用「中间出现 .m3u8?」
+     * 判定，于是整行连 `url": "` 前缀一起被当成直链下发给客户端，App 必然播不了。
+     * 现在纯文本判定只认**以 http(s) 开头**，其它形态一律先试 JSON、再从文本里
+     * 用 [extractUrl] 抽出干净的 http(s) 地址。
      *
      * @return array{ok:bool,url:string,msg:string}
      */
@@ -144,25 +150,39 @@ final class Parser
         }
 
         $i = strpos($raw, '{');
-        if ($i !== false) {
-            $raw = substr($raw, $i);
-        }
-        $data = json_decode($raw, true);
-        if (!is_array($data)) {
-            return self::bad('解析接口返回的不是 JSON（' . self::snippet($raw) . '）');
-        }
-        $codeRaw = $data['code'] ?? $data['status'] ?? null;
-        $okCode = $codeRaw === null
-            || in_array((string)$codeRaw, ['200', '0', '1', 'true', 'success', 'ok'], true);
-        $parsed = self::pickUrl($data);
-        if (!$okCode || $parsed === '') {
-            $msg = trim((string)($data['msg'] ?? $data['message'] ?? $data['error'] ?? ''));
-            if ($msg === '') {
-                $msg = '解析接口未返回直链（code=' . (string)$codeRaw . '）';
+        $json = $i !== false ? substr($raw, $i) : $raw;
+        $data = json_decode($json, true);
+        if (is_array($data)) {
+            $codeRaw = $data['code'] ?? $data['status'] ?? null;
+            $okCode = $codeRaw === null
+                || in_array((string)$codeRaw, ['200', '0', '1', 'true', 'success', 'ok'], true);
+            $parsed = self::pickUrl($data);
+            if (!$okCode || $parsed === '') {
+                $msg = trim((string)($data['msg'] ?? $data['message'] ?? $data['error'] ?? ''));
+                if ($msg === '') {
+                    $msg = '解析接口未返回直链（code=' . (string)$codeRaw . '）';
+                }
+                return self::bad('解析接口：' . $msg . '（' . self::snippet($raw) . '）');
             }
-            return self::bad('解析接口：' . $msg . '（' . self::snippet($raw) . '）');
+            return ['ok' => true, 'url' => $parsed, 'msg' => '解析成功'];
         }
-        return ['ok' => true, 'url' => $parsed, 'msg' => '解析成功'];
+
+        // 半 JSON / 键值行 / HTML 片段：只把里面那条干净地址拿出来。
+        $found = self::extractUrl($raw);
+        if ($found !== '') {
+            return ['ok' => true, 'url' => $found, 'msg' => '解析成功'];
+        }
+        return self::bad('解析接口返回的不是 JSON（' . self::snippet($raw) . '）');
+    }
+
+    /** 从任意文本里抽出一条 http(s) 直链，去掉引号 / 逗号 / 括号尾巴。 */
+    private static function extractUrl(string $v): string
+    {
+        if (!preg_match('#https?://[^\s"\'<>\\\\]+#i', $v, $m)) {
+            return '';
+        }
+        $u = rtrim($m[0], ',;)]}\"\'');
+        return ($u !== '' && strlen($u) <= 2048) ? $u : '';
     }
 
     /**
@@ -182,23 +202,28 @@ final class Parser
             }
             if (is_string($c)) {
                 $v = trim($c);
-                if ($v !== '' && strlen($v) <= 2048 && strpbrk($v, "\r\n") === false) {
-                    return $v;
+                if ($v === '' || strlen($v) > 2048 || strpbrk($v, "\r\n") !== false) {
+                    continue;
                 }
+                // JSON 里也可能塞进 `url": "https://...` 这种脏串，抽干净再回。
+                if (!self::looksLikeUrl($v)) {
+                    $clean = self::extractUrl($v);
+                    if ($clean !== '') return $clean;
+                }
+                return $v;
             }
         }
         return '';
     }
 
-    /** 纯文本响应容错：http(s) 直链 / m3u8 / mp4，或相对路径交给调用方拼。 */
+    /** 纯文本响应容错：**必须整串以 http(s) 打头**，不再按中间的 .m3u8 模糊命中。 */
     private static function looksLikeUrl(string $v): bool
     {
         $v = trim($v);
         if ($v === '' || strlen($v) > 2048 || strpbrk($v, "\r\n") !== false) {
             return false;
         }
-        return (bool)preg_match('#^(https?:)?//#i', $v)
-            || (bool)preg_match('#\.(m3u8|mp4|flv|ts)(\?|$)#i', $v);
+        return (bool)preg_match('#^(https?:)?//#i', $v);
     }
 
     private static function snippet(string $v): string

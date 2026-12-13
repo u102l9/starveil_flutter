@@ -72,10 +72,11 @@ final class VodController extends BaseController
     }
 
     /**
-     * 影片详情。
+     * 影片详情：**只给元信息与剧集名称，不给任何播放地址**。
      *
-     * 未登录也能看元信息（简介、分类、集名），但**只有放行态才带播放地址**：
-     * 非会员 / 未买这一集时 `urls[].url` 一律为空，播放器要走 [getPlayUrl]。
+     * 未登录也能看简介、分类、集名。点播放时客户端请求 [getParse]，
+     * 服务器在那里过按集闸门、按线路配置决定是否解析，只回最终可播地址。
+     * 老接口 [getPlayUrl] 保留给老客户端兼容，新客户端不再调用。
      */
     public function getDetail(): void
     {
@@ -207,13 +208,10 @@ final class VodController extends BaseController
         Json::ok(\Qxys\Api\Support\FilterConfig::payload($name));
     }
 
-    /** `GET v1.vod/sources` —— 播放线路名称 / 模式 / UA / 解析接口映射。 */
+    /** `GET v1.vod/sources` —— 播放线路名称 / 模式 / UA（不含解析接口）。 */
     public function getSources(): void
     {
-        Json::ok([
-            'list' => PlaySourceConfig::payload(),
-            'global_parse_api' => PlaySourceConfig::globalParseApi(),
-        ]);
+        Json::ok(['list' => PlaySourceConfig::payload()]);
     }
 
     /**
@@ -273,12 +271,17 @@ final class VodController extends BaseController
         $mode = $cfg['mode'];
         $ua = $cfg['ua'];
 
+        // 播放进度顺手带回：客户端进播放页时不必再单独请求
+        // v1.vod/videoProgress，一个起播请求拿齐地址与「继续观看」位置。
+        $progress = $this->viewProgress($userId, $vodId);
+
         if ($mode !== 'parse') {
             Json::ok([
                 'url' => $url,
                 'ua' => $ua,
-                'mode' => 'direct',
-                'source' => $source,
+                'progress_sec' => $progress['progress_sec'],
+                'source_index' => $progress['source_index'],
+                'episode_index' => $progress['episode_index'],
             ], '直链播放');
             return;
         }
@@ -299,9 +302,37 @@ final class VodController extends BaseController
         Json::ok([
             'url' => $result['url'],
             'ua' => $ua,
-            'mode' => 'parse',
-            'source' => $source,
+            'progress_sec' => $progress['progress_sec'],
+            'source_index' => $progress['source_index'],
+            'episode_index' => $progress['episode_index'],
         ], '解析成功');
+    }
+
+    /**
+     * 与 [getVideoprogress] 同源的进度读取，给 `v1.vod/parse` 合并用。
+     * 未登录 / 表异常一律回 0，不让起播请求因为进度挂掉。
+     *
+     * @return array{source_index:int,episode_index:int,progress_sec:int}
+     */
+    private function viewProgress(int $userId, int $vodId): array
+    {
+        $zero = ['source_index' => 0, 'episode_index' => 0, 'progress_sec' => 0];
+        if ($userId <= 0) {
+            return $zero;
+        }
+        try {
+            $row = Db::table(Installer::prefix() . 'cuican_vlog')
+                ->where('user_id', $userId)
+                ->where('vod_id', $vodId)
+                ->find();
+            return [
+                'source_index' => (int)($row['source_index'] ?? 0),
+                'episode_index' => (int)($row['episode_index'] ?? 0),
+                'progress_sec' => (int)($row['progress_sec'] ?? 0),
+            ];
+        } catch (\Throwable $e) {
+            return $zero;
+        }
     }
 
     public function getTypes(): void

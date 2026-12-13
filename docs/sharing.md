@@ -47,7 +47,38 @@
 - 回归：`tools/test_parser.py` 起本地假解析接口、用真实 PHP `Parser::resolve`
   跑通 `?key=xxx&url=` 主用模板（断言不再补成 `url=&url=`）、code=200 且
   url 为无扩展名直链即成功、code!=200 带 url 仍失败、`{url}` 占位 /
-  纯文本 / 各种失败原因，CI 的 Android job 接入。
+  纯文本 / 抓包里那种 `url": "https://...` 半 JSON 脏前缀 / 各种失败原因，
+  CI 的 Android job 接入。
+
+### 播放地址与解析接口的安全边界
+
+- **解析接口绝不下发前端**：`startup` 不再带 `global_parse_api`，
+  `v1.vod/sources` 与 `PlaySourceConfig::payload()` 不带 `parse_api`，
+  详情不带 `source_parse_api` / `source.parse_api` / `player_info.parse2`。
+  客户端的 `PlaySource` / `PlayGroup` 里已彻底删掉解析接口字段。
+- **拿影片数据不给地址**：`v1.vod/detail` 的 `urls[]` 只有 `nid` 与 `name`
+  （剧集名称），没有 `url`；原始地址 / CDN 签名地址都不进详情响应。
+  列表与聚合接口的 `VodItem` DTO 本来也不含播放地址。
+- **点播放才给最终地址**：客户端请求 `v1.vod/parse?vod_id&sid&nid&source`，
+  服务器过按集闸门 → 按后台「播放线路」配置：
+  `direct` 直接回该集播放地址，`parse` 在服务器上调解析接口拿到直链后回直链；
+  解析不出来直接 `解析失败：原因`，不回退、不下发任何解析接口信息。
+  响应只含 `url` / `ua` / 观看进度三个字段。
+- 起播响应顺手带 `progress_sec` / `source_index` / `episode_index`，
+  客户端不再单独请求 `v1.vod/videoProgress`。
+
+### 进播放页的请求收敛（按抓包实测）
+
+原来一次进页要发 7 个请求，现在：
+- `v1.main/guess`（实测 2.9s）：详情区的「猜你喜欢」改读 home 页缓存，
+  聚合预加载早就把同一份数据写进去了，不再单独请求；
+- `v1.comment`：改成切到「评论」标签才懒加载一次；
+- `v1.vod/videoProgress`：合并进起播响应；
+- 弹幕 `api.php/danmaku/get_list`：只在起播地址解析成功后才拉；
+- `v1.user/viewSeconds`：去掉 3 秒后那次空上报，且只在真的在播、
+  `position > 0` 时才发，不再连发两次 `seconds=0 / position=0`；
+- `v1.vod/detail`：本次会话缓存一份线路/剧集列表，分享面板、播放源弹层、
+  选集弹层、下一集共用，不重复请求。
 
 ## 二、口令 / 二维码 / 外部拉起
 
@@ -85,7 +116,9 @@
   口令 / 二维码 / 外部拉起一律直达这里。播放页 = 播放器 + 下方常驻详情区
   （信息卡 / 播放源 / 选集 / 猜你喜欢 / 评论），宽屏时详情区放播放器右侧。
   播放器点画面显示的是覆盖式控件（播放/暂停 + 进度条 + 全屏），
-  `Video` 关掉 media_kit 自带控件；全屏后是顶部返回条 + 底部进度/倍速/选集。
+  `Video` 关掉 media_kit 自带控件；全屏后顶部是返回条 + 24 小时制
+  实时时钟（时分秒，原来的 90 秒快进已去掉），底部进度/倍速 +
+  「播放源」「选集」两个独立按钮，各自开自己的弹层。
 - `watch` → 解析出房间码后自动 `joinRoom`，进 `/watch/room`
 
 分享面板能**选择播放源与剧集**；一起看房间页固定进房间。

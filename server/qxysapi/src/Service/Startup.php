@@ -108,9 +108,9 @@ final class Startup
             'search_hot' => $meta->searchHot(),
             // 首启公告：按 id:updated_at 签名抑制；force=1 时每次打开都弹
             'announcement' => $meta->announcement(),
-            // 播放线路映射：中文名 / direct|parse / 自定义 UA / 解析接口
+            // 播放线路映射：中文名 / direct|parse / 自定义 UA。
+            // 解析接口绝不进 startup 下发，见 PlaySourceConfig::payload()。
             'play_sources' => $this->safeList(fn (): array => PlaySourceConfig::payload()),
-            'global_parse_api' => PlaySourceConfig::globalParseApi(),
             // 今日更新数：首页「今日更新 N」角标
             'today_updates' => $meta->todayUpdates(),
             'home_modules' => Setting::json('home_modules', self::DEFAULT_MODULES),

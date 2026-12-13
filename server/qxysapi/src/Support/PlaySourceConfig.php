@@ -103,7 +103,13 @@ final class PlaySourceConfig
         return self::of($source);
     }
 
-    /** 给客户端 startup / v1.vod/sources 下发的线路表。 */
+    /**
+     * 给客户端 startup / v1.vod/sources 下发的线路表。
+     *
+     * **解析接口一律不下发**：是否解析、用哪个接口只在服务器 `v1.vod/parse`
+     * 里按 [resolveSource] 决定，客户端拿到手的永远只是解析后的直链。
+     * `all()` / `of()` / `resolveSource()` 才是后端内部用的完整配置。
+     */
     public static function payload(): array
     {
         $out = [];
@@ -113,7 +119,6 @@ final class PlaySourceConfig
                 'name' => $row['name'],
                 'mode' => $row['mode'],
                 'ua' => $row['ua'],
-                'parse_api' => $row['parse_api'],
                 'sort' => (int)$row['sort'],
             ];
         }

@@ -49,7 +49,6 @@ class PlayGroup {
     this.displayName = '',
     this.mode = 'direct',
     this.ua = '',
-    this.parseApi = '',
   });
   final String from;
   final List<PlayEpisode> episodes;
@@ -63,8 +62,6 @@ class PlayGroup {
   final String mode;
   /// 该线路自定义 User-Agent。
   final String ua;
-  /// 该线路自己的解析接口（空则用后端全局解析接口）。
-  final String parseApi;
 
   String get label => displayName.trim().isNotEmpty ? displayName.trim() : from;
 
@@ -90,10 +87,11 @@ class PlayGroup {
   }
 
   /// 插件 v1.vod/detail 返回的 vod_play_list[]：
-  /// [{sid, from, url_count, urls:[{nid, name, url}], player_info}]
+  /// [{sid, from, url_count, urls:[{nid, name}]}]
   ///
-  /// 注意 urls[].url 可能是空串（付费墙开启 / 未登录），此时仍要保留这一集，
-  /// 由播放器在开播前调 v1.vod/playUrl 取真实地址，不能把空地址的集丢掉。
+  /// 详情**只给剧集名称**，`urls[].url` 恒为空串：点播放时由播放器请求
+  /// v1.vod/parse，服务器过闸门并按线路配置决定直连还是解析，只回最终地址。
+  /// 所以空地址的集必须保留，不能丢。
   static List<PlayGroup> fromApi(dynamic raw) {
     final out = <PlayGroup>[];
     final list = asMapList(raw);
@@ -118,7 +116,6 @@ class PlayGroup {
         displayName: (g['source_name'] ?? src['name'] ?? '').toString(),
         mode: (g['source_mode'] ?? src['mode'] ?? 'direct').toString(),
         ua: (g['source_ua'] ?? src['ua'] ?? '').toString(),
-        parseApi: (g['source_parse_api'] ?? src['parse_api'] ?? '').toString(),
       ));
     }
     return out;

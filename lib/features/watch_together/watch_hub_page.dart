@@ -182,8 +182,7 @@ class _WatchHubPageState extends State<WatchHubPage> {
                 ? e.displayName
                 : cfg.label,
             mode: e.mode == 'parse' ? 'parse' : cfg.mode,
-            ua: e.ua.isNotEmpty ? e.ua : cfg.ua,
-            parseApi: e.parseApi.isNotEmpty ? e.parseApi : cfg.parseApi);
+            ua: e.ua.isNotEmpty ? e.ua : cfg.ua);
       }).toList();
       if (mounted) setState(() => _groups = g);
     } catch (e) {
@@ -212,7 +211,6 @@ class _WatchHubPageState extends State<WatchHubPage> {
       'ei': _ei,
       'mode': g.mode,
       'ua': g.ua,
-      'parse_api': g.parseApi,
       'url': e.url,
     };
   }

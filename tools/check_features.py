@@ -118,7 +118,8 @@ ck("'position': pos < 0 ? 0 : pos" in pp,
    '观看历史上报的不是影片内真实位置')
 ck('Duration(seconds: 10)' in pp,
    '进度上报周期还是 30 秒（短看退出记不上）')
-ck('_restoreProgress()' in pp, '不会从上次进度继续播放')
+ck('_restoreProgress(r.progressSec)' in pp and 'progress_sec' in pp,
+   '不会从起播响应带回的进度继续播放（或又变回单独请求）')
 ck('看到 $mm:$ss' in r('lib/features/my_library_page.dart'),
    '观看历史列表没展示进度')
 
@@ -268,8 +269,10 @@ ck('MAX_TOTAL' in parser_php and 'microtime(true)' in parser_php,
 ck('receiveTimeout: const Duration(seconds: 60)' in ac,
    '客户端未给解析接口单独放宽超时')
 # 口径：code=200 且 url 非空即成功，url 就是直链（不强求扩展名）。
-ck("$v !== ''" in parser_php and 'strlen($v) <= 2048' in parser_php,
+ck("$v === ''" in parser_php and 'strlen($v) > 2048' in parser_php,
    'JSON 直链判定仍强制 looksLikeUrl（会误拒无扩展名直链）')
+ck('extractUrl' in parser_php and "preg_match('#^(https?:)?//#i'" in parser_php,
+   '半 JSON 脏前缀未抽干净 / 纯文本判定仍按中间 .m3u8 模糊命中')
 # 服务器解析、成功只回直链、失败直接判解析失败，任何一端都不许回退原始地址。
 ck("Json::fail(502, '解析失败：' . $result['msg'])" in vc_php and
    "'parse_error'" not in vc_php,
@@ -290,12 +293,47 @@ ck('function resolveSource(' in psc and 'vod_play_from' in psc,
    '线路匹配缺按 sid 从片库反查（source 传空/中文名就会漏配解析接口）')
 ck('api.playUrl' not in rp and '解析失败' in rp,
    '一起看房间解析失败仍回退 playUrl 直链')
+# 解析接口绝不进前端 / 详情不给播放地址 / 起播才给最终地址
+ck("'global_parse_api'" not in r('server/qxysapi/src/Service/Startup.php') and
+   "'global_parse_api'" not in vc_php and
+   "'parse_api'" not in r('server/qxysapi/src/Support/PlaySourceConfig.php').split('public static function payload')[1].split('}')[0],
+   'startup / sources / 线路表仍在下发解析接口')
+ck("'source_parse_api'" not in r('server/qxysapi/src/Repo/Vods.php') and
+   "'player_info' => [" not in r('server/qxysapi/src/Repo/Vods.php').split('private function playSources')[1],
+   '影片详情仍在下发解析接口 / 播放器配置')
+ck("'url' => (string)$episode['url']" not in r('server/qxysapi/src/Repo/Vods.php').split('private function playSources')[1],
+   '影片详情仍在下发 urls[].url 播放地址')
+ck('globalParseApi' not in r('lib/core/config/play_source.dart') and
+   'parseApi' not in r('lib/models/entities.dart') and
+   'parse_api' not in r('lib/features/watch_together/watch_hub_page.dart'),
+   '客户端仍保留解析接口字段')
+ck('viewProgress(' in vc_php and "'progress_sec' => $progress" in vc_php,
+   '起播响应没合并观看进度（客户端会多一次 videoProgress 请求）')
+ck('getProgress(' not in pp and 'videoProgress' not in pp,
+   '播放页仍在单独请求观看进度')
+ck('api.guess()' not in r('lib/shared/media_detail.dart') and
+   "_loadGuessFromCache" in r('lib/shared/media_detail.dart'),
+   '详情区仍单独请求 guess（抓包里 2.9s 的慢接口）')
+ck('if (index == 1) _loadComments()' in r('lib/shared/media_detail.dart'),
+   '评论接口没做成切标签懒加载')
+ck('Timer.periodic(const Duration(seconds: 10)' in pp and
+   'Timer(const Duration(seconds: 3)' not in pp and
+   'if (pos <= 0) return;' in pp,
+   '仍在发 3 秒后空上报 / 未过滤 position=0 的空请求')
+ck('class _ClockText' in r('lib/shared/player_controls.dart') and
+   "label: '播放源'" in r('lib/shared/player_controls.dart') and
+   "label: '选集'" in r('lib/shared/player_controls.dart') and
+   "label: '90'" not in r('lib/shared/player_controls.dart'),
+   '全屏控件没换成实时时钟 / 播放源与选集没拆成两个按钮')
+
 ck('tools/test_parser.py' in wf,
    'CI 未接入服务器解析链路真实回归')
 tp = r('tools/test_parser.py')
 ck("'/api/?key=1d25f973fc6edd7805fd4&url='" in tp and
    "p.count('url=') == 1" in tp and 'PLAIN_DIRECT' in tp,
    '回归未覆盖真实接口模板 / 无扩展名直链 / 不重复补 url 参数')
+ck("'/halfjson'" in tp and 'DIRTY_DIRECT' in tp,
+   '回归未覆盖抓包里那种带 url": " 前缀的半 JSON 响应')
 ck("'/bad_with_url'" in tp,
    '回归未覆盖 code!=200 即使带 url 也不算成功')
 ck('解析失败' in pp and 'api.playUrl' not in pp and

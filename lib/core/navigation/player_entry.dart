@@ -28,7 +28,6 @@ class PlayerEntry {
         'sourceKey': sourceKey,
         'sourceName': sourceName,
         'ua': ua,
-        'parseApi': '',
       };
 
   /// 列表 / 海报点进去：保留返回栈。

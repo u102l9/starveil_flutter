@@ -138,7 +138,7 @@ class QixingApi {
   // 影片信息接口会拿到 404「影片不存在」。两个键一起传，兼容新旧实现。
   Future<ApiEnvelope> vodDetail(int id) =>
       call(ApiPaths.vodDetail, query: {'vod_id': id, 'id': id});
-  /// 过闸门后取单集真实地址。详情里的 urls[].url 在付费墙开启时会置空，
+  /// 老客户端取单集地址用；新客户端统一走 parsePlay（详情不再给地址）。
   /// 必须由播放器开播前调这里拿，不能直接用详情里那个字段。
   Future<ApiEnvelope> playUrl(int vodId, int sid, int nid) => call(
         ApiPaths.playUrl,

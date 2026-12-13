@@ -166,7 +166,6 @@ GoRouter _buildRouter() => GoRouter(
                 sourceName: (m['sourceName'] ?? '').toString(),
                 mode: (m['mode'] ?? 'direct').toString(),
                 ua: (m['ua'] ?? '').toString(),
-                parseApi: (m['parseApi'] ?? '').toString(),
               ),
             );
           },

@@ -110,14 +110,12 @@ class AppState extends ChangeNotifier {
   }
 
   /// 后端「播放线路」页配置的线路表：key -> PlaySource。
-  Map<String, PlaySource> get playSources => PlaySource.parseAll(
-        startupPayload['play_sources'],
-        globalParseApi: '${startupPayload['global_parse_api'] ?? ''}',
-      );
+  /// 线路表只含展示用字段（key / name / mode / ua / sort），不含解析接口。
+  Map<String, PlaySource> get playSources =>
+      PlaySource.parseAll(startupPayload['play_sources']);
 
   PlaySource sourceOf(String key) =>
-      playSources[key] ?? PlaySource.fallback(key,
-          globalParseApi: '${startupPayload['global_parse_api'] ?? ''}');
+      playSources[key] ?? PlaySource.fallback(key);
 
   /// 首页加载到的真实海报地址池。登录页 / 关于页 / 空状态拿它当背景图，
   /// 不再是一整屏矢量图标与色块。只缓存不通知，避免 build 期间刷新。

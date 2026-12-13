@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'ui/kit.dart';
@@ -56,7 +57,8 @@ class InlineControls extends StatelessWidget {
       );
 }
 
-/// 全屏控件：顶部返回 / 标题 / 90 秒快进，底部进度条 + 常用操作。
+/// 全屏控件：顶部返回 / 标题 / 实时时钟，底部进度条 + 常用操作。
+/// 播放源与选集是两个独立按钮，各自开自己的弹层。
 class FullControls extends StatelessWidget {
   const FullControls({
     super.key,
@@ -68,6 +70,7 @@ class FullControls extends StatelessWidget {
     required this.onRate,
     required this.onToggleDanmaku,
     required this.onNext,
+    required this.onSources,
     required this.onEpisodes,
   });
   final Player player;
@@ -78,6 +81,7 @@ class FullControls extends StatelessWidget {
   final void Function(double) onRate;
   final VoidCallback onToggleDanmaku;
   final VoidCallback onNext;
+  final VoidCallback onSources;
   final VoidCallback onEpisodes;
 
   @override
@@ -113,11 +117,8 @@ class FullControls extends StatelessWidget {
                           style: const TextStyle(
                               fontSize: UiTokens.t15, color: Colors.white)),
                     ),
-                    GestureDetector(
-                      onTap: () => player.seek(
-                          player.state.position + const Duration(seconds: 90)),
-                      child: _TopBtn(label: '90'),
-                    ),
+                    // 右上角实时时钟（24 小时制，时分秒），取代原来的 90 秒快进。
+                    const _ClockText(),
                   ],
                 ),
               ),
@@ -203,6 +204,11 @@ class FullControls extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         GestureDetector(
+                          onTap: onSources,
+                          child: _TopBtn(label: '播放源'),
+                        ),
+                        const SizedBox(width: 6),
+                        GestureDetector(
                           onTap: onEpisodes,
                           child: _TopBtn(label: '选集'),
                         ),
@@ -214,6 +220,53 @@ class FullControls extends StatelessWidget {
             ),
           ),
         ],
+      );
+}
+
+/// 24 小时制实时时钟：全屏看片时不用来回切出去看时间。
+class _ClockText extends StatefulWidget {
+  const _ClockText();
+
+  @override
+  State<_ClockText> createState() => _ClockTextState();
+}
+
+class _ClockTextState extends State<_ClockText> {
+  late String _text = _now();
+  Timer? _timer;
+
+  static String _now() {
+    final DateTime t = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final String next = _now();
+      if (next != _text) setState(() => _text = next);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white12,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Text(_text,
+            style: const TextStyle(fontSize: 12, color: Colors.white)),
       );
 }
 

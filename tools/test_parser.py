@@ -40,6 +40,7 @@ DIRECT = 'http://127.0.0.1/示例/index.m3u8'
 # 不再要求 http / m3u8 / mp4 扩展名。
 PLAIN_DIRECT = 'http://cdn.example.com/play/2026/abc'
 SEEN = []
+DIRTY_DIRECT = 'https://valipl.cdn.example.com/play/abc.m3u8?ccode=0502&expire=18000'
 PASS = FAIL = 0
 
 
@@ -77,6 +78,10 @@ class Handler(BaseHTTPRequestHandler):
             body = b'<html>error</html>'
         elif u.path == '/text':
             body = (DIRECT + '\n').encode('utf-8')
+        elif u.path == '/halfjson':
+            # 抓包里真实踩到的形态：不是合法 JSON，而是一行带键名前缀的
+            # 地址。旧版 looksLikeUrl 会把 `url": "` 一起当直链下发。
+            body = ('url": "' + DIRTY_DIRECT + '",\n').encode('utf-8')
         else:
             self.send_response(404)
             self.end_headers()
@@ -136,6 +141,15 @@ def static_checks():
        '服务端解析有总时长预算')
     ok('receiveTimeout: const Duration(seconds: 60)' in ac,
        '客户端给解析接口单独放宽超时')
+    ok('extractUrl' in parser and
+       "preg_match('#^(https?:)?//#i'" in parser,
+       '解析响应没做干净 URL 抽取 / 纯文本判定仍模糊命中中间 .m3u8')
+    vc = (ROOT / 'server/qxysapi/src/Controller/VodController.php').read_text(encoding='utf-8')
+    ok("'global_parse_api'" not in vc and 'viewProgress(' in vc,
+       '起播接口仍下发解析接口 / 没合并观看进度')
+    ok("'source_parse_api'" not in
+       (ROOT / 'server/qxysapi/src/Repo/Vods.php').read_text(encoding='utf-8'),
+       '影片详情仍下发解析接口')
     for name, src in (('播放页', pp), ('选集面板', mp)):
         calls = src.split('api.parsePlay(')[1:]
         clean = all('mode:' not in c.split(');')[0] for c in calls) and \
@@ -181,6 +195,10 @@ def main():
         r = resolve(base + '/text')
         ok(r.get('ok') is True and r.get('url') == DIRECT,
            '纯文本一行直链 → 拿到直链')
+
+        r = resolve(base + '/halfjson')
+        ok(r.get('ok') is True and r.get('url') == DIRTY_DIRECT,
+           '半 JSON 键值行 → 抽干净直链，不带 url": " 脏前缀')
 
         r = resolve(base + '/bad')
         ok(r.get('ok') is False and '接口维护中' in (r.get('msg') or ''),

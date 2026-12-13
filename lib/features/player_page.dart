@@ -35,7 +35,6 @@ class PlayerPage extends StatefulWidget {
     this.sourceName = '',
     this.mode = 'direct',
     this.ua = '',
-    this.parseApi = '',
   });
   final String url;
   final String title;
@@ -46,7 +45,6 @@ class PlayerPage extends StatefulWidget {
   final String sourceName;
   final String mode;
   final String ua;
-  final String parseApi;
 
   @override
   State<PlayerPage> createState() => _PlayerPageState();
@@ -55,11 +53,13 @@ class PlayerPage extends StatefulWidget {
 /// 解析结果：后端 v1.vod/parse 统一处理 direct / parse 两种模式，
 /// 成功回 {code:200,url,ua,mode,msg}，失败回非 200 的业务码与可读 msg。
 class _Resolved {
-  _Resolved(this.url, this.ua, this.mode, this.msg);
+  _Resolved(this.url, this.ua, this.mode, this.msg, {this.progressSec = 0});
   final String url;
   final String ua;
   final String mode;
   final String msg;
+  /// 后端起播响应里顺手带回的观看进度，省掉一次单独的进度请求。
+  final int progressSec;
 }
 
 class _PlayerPageState extends State<PlayerPage>
@@ -88,6 +88,8 @@ class _PlayerPageState extends State<PlayerPage>
   bool _restored = false;
   Timer? _hideTimer;
   QixingApi? _progressApi;
+  /// 线路 / 剧集列表本次会话只拉一次，分享、选集、下一集共用。
+  List<PlayGroup>? _groupsCache;
 
   @override
   void initState() {
@@ -103,18 +105,21 @@ class _PlayerPageState extends State<PlayerPage>
       if (r.url.isNotEmpty) _open(r);
       return r;
     });
-    _loadDanmaku();
     WidgetsBinding.instance.addObserver(this);
     _resetHideTimer();
     // 每 10 秒写一次真实播放位置（原来 30 秒且不带 position，
     // 后端只能拿累计秒数兜底，观看历史里就永远没有正确进度）。
+    // 只在真的在播、且已有有效位置时才上报，避免抓包里那种
+    // 「进页面连发两次 seconds=0 / position=0」的空请求。
     _viewTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       if (!mounted) return;
+      try {
+        if (!_player.state.playing) return;
+      } catch (_) {
+        return;
+      }
       _seconds += 10;
       _reportProgress();
-    });
-    Timer(const Duration(seconds: 3), () {
-      if (mounted) _reportProgress();
     });
   }
 
@@ -123,10 +128,12 @@ class _PlayerPageState extends State<PlayerPage>
     if (api == null || widget.vodId <= 0) return;
     int pos;
     try {
+      if (!_player.state.playing) return;
       pos = _player.state.position.inSeconds;
     } catch (_) {
       return;
     }
+    if (pos <= 0) return;
     api.viewSeconds(<String, dynamic>{
       'vod_id': widget.vodId,
       'sid': _sid,
@@ -144,30 +151,19 @@ class _PlayerPageState extends State<PlayerPage>
     _reportProgress();
   }
 
-  Future<void> _restoreProgress() async {
+  /// 进度由 v1.vod/parse 的起播响应带回，不再单独发进度请求。
+  Future<void> _restoreProgress(int sec) async {
     if (_restored) return;
     _restored = true;
-    final QixingApi? api = _progressApi;
-    if (api == null) return;
-    try {
-      final env = await api.getProgress(<String, dynamic>{
-        'vod_id': widget.vodId,
-      });
-      final Map<String, dynamic> d = asMap(env.payload);
-      final int sec = d['progress_sec'] is int
-          ? d['progress_sec'] as int
-          : int.tryParse('${d['progress_sec'] ?? 0}') ?? 0;
-      if (sec >= 5 && sec <= 6 * 3600 && mounted) {
-        // 等首帧时长就绪再 seek，否则 open 还没完成会把跳转丢掉
-        for (int i = 0; i < 12 && mounted; i++) {
-          try {
-            if (_player.state.duration > Duration.zero) break;
-          } catch (_) {}
-          await Future<void>.delayed(const Duration(milliseconds: 250));
-        }
-        if (mounted) _player.seek(Duration(seconds: sec));
-      }
-    } catch (_) {}
+    if (sec < 5 || sec > 6 * 3600) return;
+    // 等首帧时长就绪再 seek，否则 open 还没完成会把跳转丢掉
+    for (int i = 0; i < 12 && mounted; i++) {
+      try {
+        if (_player.state.duration > Duration.zero) break;
+      } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    if (mounted) _player.seek(Duration(seconds: sec));
   }
 
   void _resetHideTimer() {
@@ -234,11 +230,13 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   void _open(_Resolved r) {
-    _restoreProgress();
+    _restoreProgress(r.progressSec);
     final String ua = r.ua.isNotEmpty ? r.ua : widget.ua;
     // 解析到地址即加载起播，不等用户再点播放；UA 透传与版本兜底在 openVideo 里。
     // 起播后由 mpv 的大 demuxer cache 持续预读后面的切片。
     openVideo(_player, r.url, ua);
+    // 弹幕只在这条地址真的解析成功后再拉，解析失败时不再白发一次请求。
+    _loadDanmaku();
   }
 
   /// 最终播放地址只来自服务器：后端按线路配置在服务端调解析接口，
@@ -270,6 +268,7 @@ class _PlayerPageState extends State<PlayerPage>
         (d['ua'] ?? widget.ua).toString(),
         (d['mode'] ?? _mode).toString(),
         env.msg,
+        progressSec: int.tryParse('${d['progress_sec'] ?? 0}') ?? 0,
       );
     } on ApiException catch (e) {
       // 后端解析失败（code!=200）的 msg 就是「解析失败：原因」，原样展示；
@@ -306,7 +305,6 @@ class _PlayerPageState extends State<PlayerPage>
       _savedPosition = Duration.zero;
     });
     _reload();
-    _loadDanmaku();
   }
 
   void _reload() {
@@ -335,13 +333,19 @@ class _PlayerPageState extends State<PlayerPage>
     } catch (_) {}
   }
 
-  /// 拉取线路 / 剧集列表（选集弹层与下一集共用）。
-  Future<List<PlayGroup>> _loadGroups() async {
+  /// 线路 / 剧集列表：本次会话只请求一次 v1.vod/detail，
+  /// 分享面板、播放源弹层、选集弹层、下一集共用同一份。
+  Future<List<PlayGroup>> _ensureGroups() async {
+    final List<PlayGroup>? cached = _groupsCache;
+    if (cached != null) return cached;
     final QixingApi? api = context.read<AppState>().api;
     if (api == null || widget.vodId <= 0) return <PlayGroup>[];
     try {
       final ApiEnvelope env = await api.vodDetail(widget.vodId);
-      return PlayGroup.fromApi(asMap(env.payload)['vod_play_list']);
+      final List<PlayGroup> g =
+          PlayGroup.fromApi(asMap(env.payload)['vod_play_list']);
+      _groupsCache = g;
+      return g;
     } catch (_) {
       return <PlayGroup>[];
     }
@@ -363,88 +367,118 @@ class _PlayerPageState extends State<PlayerPage>
     ));
   }
 
-  /// 全屏底栏「选集」：线路 + 剧集弹层，点选就地换集。
-  Future<void> _showEpisodeSheet() async {
-    final List<PlayGroup> groups = await _loadGroups();
-    if (!mounted || groups.isEmpty) return;
-    int gi = 0;
-    int ei = 0;
+  /// 当前线路在列表里的下标。
+  int _groupIndex(List<PlayGroup> groups) {
     for (int i = 0; i < groups.length; i++) {
-      if (groups[i].sid == _sid) {
-        gi = i;
-        for (int j = 0; j < groups[i].episodes.length; j++) {
-          if (groups[i].episodes[j].nid == _nid) {
-            ei = j;
-            break;
-          }
-        }
-        break;
-      }
+      if (groups[i].sid == _sid) return i;
     }
-    int sGi = gi;
-    int sEi = ei;
+    return 0;
+  }
+
+  /// 全屏底栏「播放源」：只列线路，点一条就地换线路（尽量留在同一集）。
+  Future<void> _showSourceSheet() async {
+    final List<PlayGroup> groups = await _ensureGroups();
+    if (!mounted || groups.isEmpty) return;
+    final int cur = _groupIndex(groups);
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Brand.surface,
-      builder: (BuildContext c) => StatefulBuilder(
-        builder: (BuildContext c, StateSetter setSheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text('播放源 / 选集',
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Brand.text)),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
+      builder: (BuildContext c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('播放源',
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Brand.text)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  for (int i = 0; i < groups.length; i++)
+                    ChoiceChip(
+                      label: Text('${groups[i].label} · ${groups[i].episodes.length}集',
+                          style: const TextStyle(fontSize: 12)),
+                      selected: i == cur,
+                      selectedColor: Brand.accent,
+                      onSelected: (_) {
+                        final int keep = _episodeIndex(groups[cur]);
+                        final int ei = keep < groups[i].episodes.length
+                            ? keep
+                            : 0;
+                        Navigator.of(c).pop();
+                        if (i != cur) _applyGroupPick(groups, i, ei);
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  int _episodeIndex(PlayGroup g) {
+    for (int j = 0; j < g.episodes.length; j++) {
+      if (g.episodes[j].nid == _nid) return j;
+    }
+    return 0;
+  }
+
+  /// 全屏底栏「选集」：只列当前线路的剧集，点一集就地换集。
+  Future<void> _showEpisodeSheet() async {
+    final List<PlayGroup> groups = await _ensureGroups();
+    if (!mounted || groups.isEmpty) return;
+    final int gi = _groupIndex(groups);
+    final PlayGroup g = groups[gi];
+    final int ei = _episodeIndex(g);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Brand.surface,
+      builder: (BuildContext c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('选集 · ${g.label}',
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Brand.text)),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 260,
+                child: GridView.count(
+                  crossAxisCount: 4,
+                  childAspectRatio: 2.1,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
                   children: <Widget>[
-                    for (int i = 0; i < groups.length; i++)
+                    for (int k = 0; k < g.episodes.length; k++)
                       ChoiceChip(
-                        label: Text(groups[i].label,
-                            style: const TextStyle(fontSize: 12)),
-                        selected: sGi == i,
+                        label: Text(g.episodes[k].name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11)),
+                        selected: k == ei,
                         selectedColor: Brand.accent,
-                        onSelected: (_) => setSheet(() {
-                          sGi = i;
-                          sEi = 0;
-                        }),
+                        onSelected: (_) {
+                          Navigator.of(c).pop();
+                          if (k != ei) _applyGroupPick(groups, gi, k);
+                        },
                       ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 190,
-                  child: GridView.count(
-                    crossAxisCount: 4,
-                    childAspectRatio: 2.1,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    children: <Widget>[
-                      for (int j = 0;
-                          j < groups[sGi].episodes.length;
-                          j++)
-                        ChoiceChip(
-                          label: Text(groups[sGi].episodes[j].name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11)),
-                          selected: sEi == j,
-                          selectedColor: Brand.accent,
-                          onSelected: (_) {
-                            _applyGroupPick(groups, sGi, j);
-                            Navigator.of(c).pop();
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -452,7 +486,7 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   Future<void> _nextEpisode() async {
-    final List<PlayGroup> groups = await _loadGroups();
+    final List<PlayGroup> groups = await _ensureGroups();
     for (int i = 0; i < groups.length; i++) {
       if (groups[i].sid != _sid) continue;
       for (int j = 0; j < groups[i].episodes.length; j++) {
@@ -475,18 +509,10 @@ class _PlayerPageState extends State<PlayerPage>
 
   /// 分享面板：拉取详情拿到线路 / 剧集列表，面板里可任选线路与集数分享。
   Future<void> _openShare() async {
-    final QixingApi? api = context.read<AppState>().api;
-    List<PlayGroup> groups = <PlayGroup>[];
-    String pic = '';
-    if (api != null && widget.vodId > 0) {
-      try {
-        final ApiEnvelope env = await api.vodDetail(widget.vodId);
-        final Map<String, dynamic> d = asMap(env.payload);
-        pic = (d['vod_pic'] ?? '').toString();
-        groups = PlayGroup.fromApi(d['vod_play_list']);
-      } catch (_) {}
-    }
+    // 详情区 / 选集弹层已经拉过这份数据，这里复用，不再重复请求 vod/detail。
+    final List<PlayGroup> groups = await _ensureGroups();
     if (!mounted) return;
+    final String pic = '';
     int gi = 0;
     int ei = 0;
     for (int i = 0; i < groups.length; i++) {
@@ -671,6 +697,7 @@ class _PlayerPageState extends State<PlayerPage>
               onFullscreen: () => _setFullscreen(true),
               onBack: () => _setFullscreen(false),
               onNext: _nextEpisode,
+              onSources: _showSourceSheet,
               onEpisodes: _showEpisodeSheet,
             );
           },
@@ -730,6 +757,7 @@ class _PlayerBody extends StatelessWidget {
     this.onFullscreen,
     this.onBack,
     this.onNext,
+    this.onSources,
     this.onEpisodes,
   });
   final VideoController controller;
@@ -752,6 +780,7 @@ class _PlayerBody extends StatelessWidget {
   final VoidCallback? onFullscreen;
   final VoidCallback? onBack;
   final VoidCallback? onNext;
+  final VoidCallback? onSources;
   final VoidCallback? onEpisodes;
 
   /// 控件层盖在视频画面上（渐变底），不是画面下方一条不透明工具栏。
@@ -813,6 +842,7 @@ class _PlayerBody extends StatelessWidget {
                 onRate: onRate,
                 onToggleDanmaku: onToggleDanmaku,
                 onNext: onNext ?? () {},
+                onSources: onSources ?? () {},
                 onEpisodes: onEpisodes ?? () {},
               )
             else

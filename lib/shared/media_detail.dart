@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../core/config/play_source.dart';
 import '../core/network/api_client.dart';
+import '../core/cache/page_cache.dart';
 import '../core/network/api_response.dart';
 import '../models/entities.dart';
 import '../state/app_state.dart';
@@ -75,6 +76,7 @@ class _MediaDetailState extends State<MediaDetail> {
   bool _expandedSources = false;
   bool _expandedEpisodes = false;
   bool _loading = true;
+  bool _commentsLoaded = false;
   String _error = '';
 
   @override
@@ -92,6 +94,9 @@ class _MediaDetailState extends State<MediaDetail> {
       _ei = 0;
       _m = <String, dynamic>{};
       _vod = null;
+      _comments = <Map<String, dynamic>>[];
+      _commentsLoaded = false;
+      _guess = <VodItem>[];
       _load();
       return;
     }
@@ -142,28 +147,33 @@ class _MediaDetailState extends State<MediaDetail> {
                 ? e.displayName
                 : cfg.label,
             mode: e.mode == 'parse' ? 'parse' : cfg.mode,
-            ua: e.ua.isNotEmpty ? e.ua : cfg.ua,
-            parseApi: e.parseApi.isNotEmpty ? e.parseApi : cfg.parseApi);
+            ua: e.ua.isNotEmpty ? e.ua : cfg.ua);
       }).toList();
       _syncSelection();
     } catch (_) {
       _error = '影片信息加载失败';
     }
-    _loadGuess();
-    _loadComments();
+    _loadGuessFromCache();
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _loadGuess() async {
+  /// 猜你喜欢直接读 home 页缓存，不再单独请求 v1.main/guess。
+  /// 抓包里这个接口单独要 2.9s，而聚合预加载早就把同一份数据写进 home 缓存。
+  Future<void> _loadGuessFromCache() async {
     try {
-      final ApiEnvelope env = await widget.api.guess();
+      final CachedPage? c = await context.read<AppState>().cache.read('home');
+      final Map<String, dynamic> env = asMap(c?.data['guess']);
+      final dynamic payload = env['data'] ?? env;
+      final List<VodItem> list = VodItem.parseList(payload);
       if (mounted) {
-        setState(() => _guess = VodItem.parseList(env.payload).take(12).toList());
+        setState(() => _guess = list.where((VodItem v) => v.id > 0).take(12).toList());
       }
     } catch (_) {}
   }
 
   Future<void> _loadComments() async {
+    if (_commentsLoaded) return;
+    _commentsLoaded = true;
     try {
       final ApiEnvelope env = await widget.api.comment(<String, dynamic>{
         'vod_id': widget.vodId,
@@ -280,7 +290,11 @@ class _MediaDetailState extends State<MediaDetail> {
       );
 
   Widget _TabCell(String label, int index) => GestureDetector(
-        onTap: () => setState(() => _tab = index),
+        onTap: () {
+          setState(() => _tab = index);
+          // 评论接口只在真的切到评论标签时拉一次，进播放页不发这个请求。
+          if (index == 1) _loadComments();
+        },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 22),
           alignment: Alignment.center,
