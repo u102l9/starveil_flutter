@@ -211,9 +211,17 @@ ck("static const String detail" not in r('lib/core/share/share_code.dart') and
    '分享码 / 面板里仍保留详情页目标')
 ck("path: '/player'" in app and 'PlayerEntry' in r('lib/core/navigation/player_entry.dart'),
    '播放页统一入口缺失')
-ck('showMediaPicker' in pp and
-   'lib/shared/media_picker.dart' in (ROOT / 'tools/overlay_manifest.txt').read_text(encoding='utf-8'),
-   '播放页缺选集 / 线路面板（删详情页后功能不能丢）')
+ck('MediaDetail(' in pp and
+   r('lib/shared/media_detail.dart').count('_sectionTitle(') >= 2 and
+   'lib/shared/media_detail.dart' in (ROOT / 'tools/overlay_manifest.txt').read_text(encoding='utf-8'),
+   '播放器下面的详情区没加回来（信息卡 / 播放源 / 选集 / 猜你喜欢 / 评论）')
+ck('showMediaPicker' not in pp and '_openPicker' not in pp,
+   '详情区不该是弹窗，必须常驻在播放页里')
+ck("_sectionTitle('播放源'" in r('lib/shared/media_detail.dart') and
+   "_sectionTitle('选集'" in r('lib/shared/media_detail.dart') and
+   "_sectionTitle('猜你喜欢'" in r('lib/shared/media_detail.dart') and
+   "_TabCell('评论', 1)" in r('lib/shared/media_detail.dart'),
+   '详情区缺播放源 / 选集 / 猜你喜欢 / 评论')
 settings_page = r('server/qxysapi/src/Admin/Page/SettingsPage.php')
 ck('playerCard' not in settings_page and 'save_player' not in settings_page and
    'savePlayer' not in r('server/qxysapi/src/Admin/Page/SettingsSave.php'),

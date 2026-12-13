@@ -232,7 +232,7 @@ def main():
        '桌面侧栏玻璃化')
     ok(not (ROOT / 'lib/features/detail_page.dart').exists(),
        '详情页已整体移除')
-    mp = r('lib/shared/media_picker.dart')
+    mp = r('lib/shared/media_detail.dart')
     ok('context.read<AppState>()' not in mp or
        "package:provider/provider.dart" in mp,
        '选集面板用了 context.read 却没 import provider')

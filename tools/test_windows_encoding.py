@@ -110,7 +110,7 @@ def main():
                      'lib/features/watch_together/room_player.dart',
                      'lib/features/task_page.dart',
                      'lib/core/navigation/player_entry.dart',
-                     'lib/shared/media_picker.dart',
+                     'lib/shared/media_detail.dart',
                      'lib/features/player_page.dart',
                      'ci/patch_kotlin.py',
                      'tools/test_windows_encoding.py',

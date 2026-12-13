@@ -115,7 +115,7 @@ def static_checks():
     psc = (ROOT / 'server/qxysapi/src/Support/PlaySourceConfig.php').read_text(encoding='utf-8')
     ac = (ROOT / 'lib/core/network/api_client.dart').read_text(encoding='utf-8')
     rp = (ROOT / 'lib/features/watch_together/room_player.dart').read_text(encoding='utf-8')
-    mp = (ROOT / 'lib/shared/media_picker.dart').read_text(encoding='utf-8')
+    mp = (ROOT / 'lib/shared/media_detail.dart').read_text(encoding='utf-8')
     pp = (ROOT / 'lib/features/player_page.dart').read_text(encoding='utf-8')
     vp = (ROOT / 'lib/shared/video_preload.dart').read_text(encoding='utf-8')
     ok('$requested' not in vc and 'PlaySourceConfig::resolveSource' in vc,

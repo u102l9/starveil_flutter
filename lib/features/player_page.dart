@@ -9,7 +9,7 @@ import '../core/network/api_response.dart';
 import '../core/platform/capabilities.dart';
 import '../core/navigation/player_entry.dart';
 import '../core/share/share_code.dart';
-import '../shared/media_picker.dart';
+import '../shared/media_detail.dart';
 import '../models/entities.dart';
 import '../shared/player_seek_gesture.dart';
 import '../shared/responsive.dart';
@@ -278,21 +278,10 @@ class _PlayerPageState extends State<PlayerPage>
     }
   }
 
-  /// 播放页内的「选集 / 线路」面板：选完就地换集重新解析起播；
-  /// 从「猜你喜欢」点了另一部片则重新进播放页。
-  Future<void> _openPicker() async {
-    final QixingApi? api = context.read<AppState>().api;
-    if (api == null || widget.vodId <= 0) return;
-    final MediaPick? pick = await showMediaPicker(
-      context,
-      api: api,
-      vodId: widget.vodId,
-      sid: _sid,
-      nid: _nid,
-    );
-    if (pick == null || !mounted) return;
+  /// 详情区选了线路 / 剧集：就地换集重新解析起播；换片则重新进播放页。
+  void _applyPick(MediaPick pick) {
+    if (!mounted) return;
     if (pick.vodId != widget.vodId) {
-      // 同一 location 重复 go 不会重建页面（extra 不会生效），换片用 push。
       PlayerEntry.push(
         context,
         vodId: pick.vodId,
@@ -421,12 +410,6 @@ class _PlayerPageState extends State<PlayerPage>
             // 分享：口令 / 海报 / 可选线路与剧集（安卓与 exe 都支持）
             if (widget.vodId > 0)
               BarIcon(icon: Icons.share_outlined, onTap: _openShare),
-            // 选集 / 换线路 / 影片信息都在播放页内的面板。
-            if (widget.vodId > 0)
-              BarIcon(
-                icon: Icons.list_alt_rounded,
-                onTap: _openPicker,
-              ),
           ],
         ),
         body: AmbientBackdrop(child: isWideDesktop(context)
@@ -443,42 +426,43 @@ class _PlayerPageState extends State<PlayerPage>
                   ],
                 ),
               )
-            : _playerSection()),
+            // 窄屏：播放器在上，下面的详情 / 评论 / 播放源 / 选集常驻。
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: _playerSection(),
+                  ),
+                  Expanded(child: _detailArea()),
+                ],
+              )),
       );
 
-  /// 桌面右侧：正在播放的影片信息 + 选集 / 线路入口。
-  Widget _desktopSide() => Container(
-        color: Brand.surfaceContainerLow,
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text('正在播放',
-                style: TextStyle(fontSize: 11, color: Brand.faint)),
-            const SizedBox(height: 10),
-            Text(_title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
-            if (_sourceName.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 8),
-              Text('播放源：$_sourceName',
-                  style: TextStyle(fontSize: 12, color: Brand.sub)),
-            ],
-            const SizedBox(height: 22),
-            if (widget.vodId > 0)
-              SoftButton(
-                label: '选集 / 换线路',
-                icon: Icons.list_alt_rounded,
-                onTap: _openPicker,
-              ),
-            const Spacer(),
-            Text('画面左右滑动：快进 / 后退\n双击：播放 / 暂停',
-                style: TextStyle(
-                    fontSize: 11.5, color: Brand.faint, height: 1.7)),
-          ],
-        ),
-      );
+  /// 桌面右侧就是播放器下面的详情区（宽屏时改放右侧，内容不变）。
+  Widget _desktopSide() => _detailArea();
+
+  /// 详情区：影片信息 / 播放源 / 选集 / 猜你喜欢 / 评论，常驻在播放页里。
+  Widget _detailArea() {
+    final QixingApi? api = context.read<AppState>().api;
+    if (api == null || widget.vodId <= 0) {
+      return Center(
+          child: Text('未连接服务器',
+              style: TextStyle(fontSize: 13, color: Brand.sub)));
+    }
+    return MediaDetail(
+      api: api,
+      vodId: widget.vodId,
+      origin: context.read<AppState>().origin,
+      sid: _sid,
+      nid: _nid,
+      onPick: _applyPick,
+      onOther: (VodItem v) {
+        if (v.id <= 0 || v.id == widget.vodId) return;
+        PlayerEntry.push(context, vodId: v.id, title: v.name);
+      },
+    );
+  }
 
   Widget _playerSection() => FutureBuilder<_Resolved>(
           future: _future,

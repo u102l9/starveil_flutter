@@ -100,9 +100,9 @@ def main():
        '全屏底栏只留一个弹幕开关，重复图标已删')
     # 详情页已移除：选集 / 线路面板接在播放页里
     ok(not (ROOT / 'lib/features/detail_page.dart').exists() and
-       'showMediaPicker' in pp and '选集 / 线路' in
-       (ROOT / 'lib/shared/media_picker.dart').read_text(encoding='utf-8'),
-       '详情页已删且选集能力收进播放页面板')
+       'MediaDetail(' in pp and "_sectionTitle('选集'" in
+       (ROOT / 'lib/shared/media_detail.dart').read_text(encoding='utf-8'),
+       '详情页已删且播放源/选集详情区加回播放页')
     ok('PopupMenuButton<double>' in pp, '独立播放页倍速菜单仍在')
     ok('Icons.replay_10_rounded' in rp and 'Icons.forward_10_rounded' in rp,
        '房间页 ±10 秒按钮仍在')

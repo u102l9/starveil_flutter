@@ -99,9 +99,10 @@ def main():
        'PlayerEntry.push' in r('lib/features/browse_page.dart') and
        'PlayerEntry.push' in r('lib/features/my_library_page.dart'),
        '海报 / 分类 / 历史收藏都接到统一播放页入口')
-    ok('showMediaPicker' in pp and '选集 / 线路' in
-       r('lib/shared/media_picker.dart'),
-       '选集 / 线路能力收进播放页面板（删详情页不丢功能）')
+    md = r('lib/shared/media_detail.dart')
+    ok('MediaDetail(' in pp and "_sectionTitle('播放源'" in md and
+       "_sectionTitle('选集'" in md,
+       '播放器下面的详情区（播放源 / 选集 / 猜你喜欢）已加回来')
 
     ok('bool isWideDesktop(BuildContext context)' in resp and
        'MediaQuery.of(context).size.width >= 900' in resp,
@@ -113,9 +114,9 @@ def main():
     ok('isWideDesktop(context)' in pp and 'Widget _desktopSide()' in pp and
        'Widget _playerSection()' in pp,
        '播放页桌面改左右布局')
-    ok('Icons.list_alt_rounded' in pp and '_openPicker' in pp and
-       "context.push('/detail" not in pp,
-       '桌面播放页给出「选集 / 换线路」入口，不再有详情页跳转')
+    ok('Widget _desktopSide() => _detailArea();' in pp and
+       '_detailArea()' in pp and "context.push('/detail" not in pp,
+       '桌面右侧就是播放器下面的详情区，不再有详情页跳转')
 
     # ---- ④ 一起看桌面：视频占左侧大区、控件在右侧 --------------------------
     ok('isWideDesktop(context)\n          ? _desktopBody(s)' in wrp or
