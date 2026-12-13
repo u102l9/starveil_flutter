@@ -357,41 +357,36 @@ class _MovieBodyState extends State<_MovieBody>
     final e = g.episodes[ei];
     final int sid = g.sid > 0 ? g.sid : gi + 1;
     final int nid = e.nid > 0 ? e.nid : ei + 1;
-    // 后台已经预解析好的下一集地址：直接用它起播，省掉一次解析往返。
+    // 后台已经预解析好的下一集地址（同样来自服务器解析出的直链）：
+    // 直接用它起播，省掉一次解析往返。
     String url = _nextUrls[nid] ?? '';
     String ua = g.ua;
     final api = context.read<AppState>().api;
     if (url.isEmpty && api != null && widget.vodId > 0) {
+      // 地址只由服务器下发：配置了解析接口的线路在服务端解析，
+      // 成功只回直链；失败直接显示解析失败，不回退 playUrl / 原始地址。
       try {
         final env = await api.parsePlay(
           vodId: widget.vodId,
           sid: sid,
           nid: nid,
           source: g.sourceKey.isNotEmpty ? g.sourceKey : g.from,
-          mode: g.mode,
         );
         final Map<String, dynamic> d = asMap(env.payload);
         url = (d['url'] ?? '').toString().trim();
         final String u = (d['ua'] ?? '').toString();
         if (u.isNotEmpty) ua = u;
       } on ApiException catch (err) {
-        _error = err.message.isEmpty ? '暂时无法播放这一集' : _neutral(err.message);
+        _error = err.message.isEmpty ? '解析失败' : err.message;
       } catch (_) {
-        // 老站点没有该接口：继续走下面的回退
+        _error = '解析失败：解析服务暂时不可用';
       }
     }
-    if (url.isEmpty && api != null && widget.vodId > 0) {
-      try {
-        final env = await api.playUrl(widget.vodId, sid, nid);
-        url = (asMap(env.payload)['url'] ?? '').toString().trim();
-      } catch (_) {}
-    }
-    if (url.isEmpty) url = e.url.trim();
     _playUrl = url;
     if (url.isEmpty) {
       if (mounted) setState(() {
         _loading = false;
-        _error = _error.isEmpty ? '暂时无法播放这一集' : _error;
+        _error = _error.isEmpty ? '解析失败' : _error;
       });
       return;
     }
@@ -463,13 +458,6 @@ class _MovieBodyState extends State<_MovieBody>
   }
 
   /// 错误文案不暴露播放方式，只说结果。
-  String _neutral(String msg) {
-    if (msg.contains('没有返回') || msg.contains('解析')) {
-      return '暂时无法获取播放地址';
-    }
-    return msg;
-  }
-
   Future<void> _openMedia(String url, String ua) async {
     // 拿到地址即加载起播，不等用户再点播放；UA 透传与版本兜底在 openVideo 里。
     await openVideo(_player, url, ua);
@@ -494,7 +482,6 @@ class _MovieBodyState extends State<_MovieBody>
       sid: sid,
       nextNid: nid,
       sourceKey: g.sourceKey.isNotEmpty ? g.sourceKey : g.from,
-      mode: g.mode,
     ).then((String u) {
       if (mounted && u.isNotEmpty) _nextUrls[nid] = u;
     });

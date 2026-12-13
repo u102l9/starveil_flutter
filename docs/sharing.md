@@ -1,35 +1,39 @@
 # 播放解析、分享口令、二维码与外部拉起
 
-## 一、配置了解析接口的线路为什么播不了（本轮修复）
+## 一、服务端解析契约
 
-链路回顾：后台「播放线路」给某条线路配 `mode=parse` + `parse_api`，详情接口
-`v1.vod/detail` 会通过 `source_mode` / `source_parse_api` 把这份配置一起下发；
-客户端开播前调 `v1.vod/parse?vod_id&sid&nid&source&mode`，后端按 `source`
-查线路、过按集闸门、拿原始地址、再送解析接口换可播地址。
+链路：后台「播放线路」给某条线路配 `mode=parse` + `parse_api`（线路专用），
+或配「全局解析接口」；客户端开播前调
+`v1.vod/parse?vod_id&sid&nid&source`，**后端在服务器上**按 `source` 查线路、
+过按集闸门、拿原始地址，再调解析接口换可播地址。
 
-原来有两个真问题：
-
-1. **客户端把后台配置覆盖掉**：独立播放页默认给 `mode` 传 `direct`，
-   后端 `getParse` 见到合法 `direct` 就直接用它，不再回落到
-   `PlaySourceConfig::of($source)['mode']`。结果解析接口根本没被调用，
-   需要解析的线路拿到的是原始地址，播放器起不来。
-2. **解析失败立即掐死播放**：后端 `Parser::resolve` 只认
-   `{"code":200,"url":...}` 这一种返回，纯文本 m3u8、`{"data":{"url":...}}`、
-   `code:"200"` 等常见格式一律判失败；失败时 `getParse` 直接 `Json::fail(502)`，
-   客户端显示「解析失败」且没有兜底。
-
-修法：
-
-- 播放页 `mode` 留空，让后端按线路配置决定；只有调用方明确指定
-  `mode=parse` 时才强制解析。下一集预解析同理。
-- `Parser::resolve` 兼容：纯文本直链（整段 / 逐行）、BOM 回显、
-  无 `code` 的 JSON、`code` 为字符串 / 0 / success、`url` 放在
-  `url` / `playurl` / `m3u8` / `data.url` 等位置。
-- 解析失败 → 后端把**原始地址按直链下发**（带 `parse_error` 原因），
-  客户端再兜一层 `v1.vod/playUrl` 取原始地址起播；全失败才给可读提示，
-  不再一上来就「解析失败」。
-- 部署提示：`server/qxysapi/` 要整体更新（含 `Service/Parser.php` 与
-  `Controller/VodController.php`），老版本插件没有这些兼容。
+- **服务器单权威**：是否解析、用哪个解析接口，只由后台「播放线路」的实时
+  配置决定；客户端不下发 `mode`，后端也忽略任何 `mode` 入参。旧版让客户端
+  `mode` 覆盖配置，24h 缓存 / 分享拉起 / 房间广播里的 `direct` 会把解析线路
+  压成直链，解析接口根本没被调用——「服务器测试能拿到直链、软件还是失败」
+  多数就是这里。`PlaySourceConfig::resolveSource()` 还会按 `vod_id + sid` 从
+  片库 `vod_play_from` 反查真实线路 key，客户端传空 / 中文名也能命中配置。
+- 解析接口约定：`{"code":200,"url":"直链","msg":"解析成功"}`，`url` 就是直链；
+  `{url}` 占位支持原样替换，没占位自动追加 `url=`，编码/不编码各试一次。
+- 成功：后端只把**解析出的直链**（`url` + 线路 UA）下发给客户端；
+  解析接口地址、原始地址都留在后端，不暴露给客户端。
+- 失败：`Json::fail(502, '解析失败：<原因>')` 业务响应，客户端直接显示
+  「解析失败」并给重试入口；**不回退原始地址**、不调 `v1.vod/playUrl`
+  试直链，详情页 / 独立播放页 / 下一集预解析 / 一起看房间四处一致。
+  失败原因带上接口的具体回应（code!=200 的 msg、空内容、非 JSON、请求失败），
+  完整请求明细（接口地址 / 请求 URL / UA / HTTP 状态 / 响应片段）写服务器
+  `error_log` 的 `[qxys]` 行，排障直接看日志。
+- `mode=direct` 的线路仍按配置原样下发地址（这是线路配置，不是失败回退）。
+- `Parser::resolve` 兼容纯文本直链（整段 / 逐行）、BOM 回显、无 `code`
+  的 JSON、`code` 为字符串 / 0 / success、`url` 放在 `url` / `playurl` /
+  `m3u8` / `data.url` 等位置；只有确实拿不到直链才算解析失败。
+- 部署提示：`server/qxysapi/` 要整体更新（含 `Service/Parser.php`、
+  `Support/PlaySourceConfig.php` 与 `Controller/VodController.php`），
+  旧插件没有 `v1.vod/parse` 或会让客户端 mode 覆盖配置。验证方式：在服务器
+  上直接访问 `…/icciu_api.php?v1.vod/parse&vod_id=…&sid=…&nid=…&source=…`
+  看是否返回 `{code:200,data:{url:直链}}`。
+- 回归：`tools/test_parser.py` 起本地假解析接口、用真实 PHP `Parser::resolve`
+  跑通标准 JSON / `{url}` 占位 / 纯文本 / 各种失败，CI 的 Android job 接入。
 
 ## 二、口令 / 二维码 / 外部拉起
 
@@ -119,4 +123,4 @@
 - 安卓：`ci/android/app/src/main/AndroidManifest.xml`（VIEW 过滤器）、
   `.../MainActivity.kt`（`consumeIntentLink` / `sharePng` / `onNewIntent`）
 - 介绍页：`server/share.html`
-- 门禁：`tools/check_features.py` ⑨ 段覆盖解析回退、深链、二维码、海报与入口
+- 门禁：`tools/check_features.py` ⑨ 段覆盖服务端解析 / 禁止回退、深链、二维码、海报与入口

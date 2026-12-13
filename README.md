@@ -10,7 +10,7 @@ lib/                          Flutter 全部页面与网络层
 ci/                           构建脚本、内置正式签名、Android 资源模板与双端图标
 installer.iss                 Windows 安装包脚本（Inno Setup）
 docs/preload_cache.md        数据缓存与冷启动聚合预加载契约
-docs/sharing.md              解析回退 / 分享口令 / 二维码 / 海报分享契约
+docs/sharing.md              服务端解析 / 分享口令 / 二维码 / 海报分享契约
 server/qxysapi/               旗星后端插件源码（部署到站点 addons/qxysapi/）
 server/icciu_api.php          站点根入口（部署到站点根目录）
 pubspec.yaml / analysis_options.yaml
@@ -45,8 +45,12 @@ flutter build windows --release   # Windows 上
 
 ## 解析与分享
 
-配置了解析接口的线路现在由后端按线路配置走解析（客户端不再用默认 direct
-覆盖），解析接口返回纯文本 / 多结构 JSON 都能兼容，失败回退直链再试。
+配置了解析接口的线路由**服务器**执行解析：是否解析只由后台「播放线路」
+实时配置决定，客户端不再下发 mode，后端还会按 `vod_id + sid` 反查线路；
+成功后只把换回的直链下发给客户端，解析接口返回
+`{"code":200,"url":"直链","msg":"解析成功"}`（或纯文本直链）都能兼容；
+解析不出直链就直接显示「解析失败」并带上具体原因，不回退原始地址、
+不让客户端试 playUrl，完整请求明细写服务器日志。详见 `docs/sharing.md`。
 口令（`qxys://`）、二维码（站点根 `share.html` 介绍页）、外部拉起、
 手动粘贴口令、软件内扫码共用一份加密分享码，可直达详情页 / 播放页 / 一起看房间；
 详情页与播放页分享时可选线路剧集，还能自选横版 / 竖版专用海报生成图片分享；

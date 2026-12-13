@@ -66,6 +66,43 @@ final class PlaySourceConfig
         return self::normalize($key === '' ? 'default' : $key, []);
     }
 
+    /**
+     * 解析入口用的线路匹配：客户端传的 source 可能为空、中文名或旧 key，
+     * 这时按 vod_id + sid 从片库 vod_play_from 反查真实 key，保证服务器
+     * 永远按「后台播放线路」里的最新配置决定 direct / parse 与解析接口。
+     * sid 与 vod_play_from 的下标一致（见 Repo\Vods::playGroups）。
+     *
+     * @return array{key:string,name:string,mode:string,ua:string,parse_api:string,sort:int}
+     */
+    public static function resolveSource(string $source, int $sid = 0, int $vodId = 0): array
+    {
+        $source = trim($source);
+        $all = self::all();
+        if ($source !== '' && isset($all[$source])) {
+            return $all[$source];
+        }
+        if ($source !== '') {
+            foreach ($all as $row) {
+                if ($row['name'] === $source || strcasecmp($row['key'], $source) === 0) {
+                    return $row;
+                }
+            }
+        }
+        if ($sid > 0 && $vodId > 0) {
+            try {
+                $field = (string)(Db::name('vod')->where('vod_id', $vodId)->value('vod_play_from') ?? '');
+                $froms = array_values(array_filter(explode('$$$', $field)));
+                $key = trim((string)($froms[$sid - 1] ?? ''));
+                if ($key !== '') {
+                    return isset($all[$key]) ? $all[$key] : self::normalize($key, []);
+                }
+            } catch (\Throwable $e) {
+                error_log('[qxys] 按 sid 反查播放线路失败: ' . $e->getMessage());
+            }
+        }
+        return self::of($source);
+    }
+
     /** 给客户端 startup / v1.vod/sources 下发的线路表。 */
     public static function payload(): array
     {

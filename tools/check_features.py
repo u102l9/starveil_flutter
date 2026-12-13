@@ -209,9 +209,13 @@ ck('videoPlayerConfiguration' in dp and 'videoPlayerConfiguration' in pp,
 ck('_nextUrls[nid]' in dp and '_preloadNextEpisode(gi, ei)' in dp,
    '详情页缺下一集地址预解析命中')
 
-# ⑨ 解析回退 / 分享口令 / 二维码 / 外部拉起 回归
+# ⑨ 服务端解析 / 分享口令 / 二维码 / 外部拉起 回归
 parser_php = r('server/qxysapi/src/Service/Parser.php')
 vc_php = r('server/qxysapi/src/Controller/VodController.php')
+psc = r('server/qxysapi/src/Support/PlaySourceConfig.php')
+ac = r('lib/core/network/api_client.dart')
+rp = r('lib/features/watch_together/room_player.dart')
+wf = r('.github/workflows/build.yml')
 mf = r('ci/android/app/src/main/AndroidManifest.xml')
 kt = r('ci/android/app/src/main/kotlin/com/qxys/fs/MainActivity.kt')
 sc = r('lib/core/share/share_code.dart')
@@ -221,12 +225,35 @@ cmd = r('lib/features/command_page.dart')
 scan = r('lib/features/scan_page.dart')
 ck('looksLikeUrl' in parser_php and 'pickUrl' in parser_php,
    '解析接口未兼容纯文本直链 / 多结构 JSON')
-ck("'parse_error' => $result['msg']" in vc_php and
-   "'url' => $url" in vc_php,
-   '解析失败未回退直链（会直接显示解析失败）')
-ck("mode: widget.mode == 'parse' ? 'parse' : ''" in pp,
-   '播放页仍用默认 direct 覆盖后台解析线路配置')
-ck("parseError = e.message" in pp, '解析异常未回退 playUrl 直链')
+# 服务器解析、成功只回直链、失败直接判解析失败，任何一端都不许回退原始地址。
+ck("Json::fail(502, '解析失败：' . $result['msg'])" in vc_php and
+   "'parse_error'" not in vc_php,
+   '后端解析失败未直接判失败 / 仍下发原始直链')
+ck('Parser::resolve($api, $url, $ua)' in vc_php and
+   "'url' => $result['url']" in vc_php,
+   '后端未在服务器上执行解析并只下发解析出的直链')
+# 服务器单权威：客户端不下发 mode，后端也不读客户端 mode（旧版把缓存 /
+# 分享拉起里的 direct 当权威，配置成解析的线路就被压成直链，解析接口
+# 根本没被调用，于是「服务器测试能拿到直链、软件还是获取失败」）。
+ck("$requested" not in vc_php and 'PlaySourceConfig::resolveSource' in vc_php,
+   '后端仍让客户端 mode 覆盖线路配置 / 未按 sid 反查线路')
+ck("'mode': mode" not in ac and 'mode: widget.mode' not in pp,
+   '客户端仍在下发 mode 覆盖后台解析线路配置')
+ck("Json::fail(502, '解析失败：' . $result['msg'])" in vc_php,
+   '后端解析失败未把可读原因下发客户端')
+ck('function resolveSource(' in psc and 'vod_play_from' in psc,
+   '线路匹配缺按 sid 从片库反查（source 传空/中文名就会漏配解析接口）')
+ck('api.playUrl' not in rp and '解析失败' in rp,
+   '一起看房间解析失败仍回退 playUrl 直链')
+ck('tools/test_parser.py' in wf,
+   'CI 未接入服务器解析链路真实回归')
+ck('解析失败' in pp and 'api.playUrl' not in pp and
+   'widget.url.trim()' not in pp,
+   '播放页解析失败仍回退 playUrl / 原始直链')
+ck('api.playUrl' not in vp_src and '解析失败' in vp_src,
+   '下一集预解析仍回退 playUrl 直链')
+ck('解析失败' in dp and '_neutral' not in dp,
+   '详情页未直接显示解析失败 / 仍把原因中性化')
 ck('android:scheme="qxys"' in mf and 'share.html' in mf,
    '安卓 manifest 缺深链 / 二维码链接过滤器')
 ck('consumeIntentLink' in kt and 'sharePng' in kt and 'onNewIntent' in kt,

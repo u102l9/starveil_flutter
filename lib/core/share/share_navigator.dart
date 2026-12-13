@@ -123,7 +123,6 @@ class ShareNavigator {
           'nid': t.nid,
           'sourceKey': t.sourceKey,
           'sourceName': t.sourceName,
-          'mode': 'direct',
           'ua': '',
           'parseApi': '',
         });

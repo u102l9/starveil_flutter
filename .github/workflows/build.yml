@@ -52,6 +52,8 @@ jobs:
           php server/qxysapi/tests/room_store_test.php
           echo "--- PHP 控制器层集成测试 ---"
           php server/qxysapi/tests/watch_controller_test.php
+          echo "--- 服务器解析链路真实回归（起本地假解析接口 + 真 PHP Parser） ---"
+          python3 tools/test_parser.py
           echo "--- 全量 PHP 语法检查 ---"
           find server/qxysapi -name '*.php' -print0 | xargs -0 -n1 php -l 2>&1 | grep -v 'No syntax errors' && exit 1 || true
 

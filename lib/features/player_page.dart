@@ -225,56 +225,44 @@ class _PlayerPageState extends State<PlayerPage>
     openVideo(_player, r.url, ua);
   }
 
+  /// 最终播放地址只来自服务器：后端按线路配置在服务端调解析接口，
+  /// 成功只把解析出的直链下发给客户端，失败回非 200 业务码（msg 以
+  /// 「解析失败」开头）。客户端不回退原始地址 / playUrl，解析不出来就
+  /// 直接显示解析失败，用户可点重试。
   Future<_Resolved> _resolve() async {
     final api = context.read<AppState>().api;
-    String parseError = '';
-    if (api != null && widget.vodId > 0 && widget.nid > 0) {
-      try {
-        // mode 留空让后端按「播放线路」里配的 direct/parse 决定：
-        // 以前默认传 direct，把后台配置的解析线路强制覆盖成直链，
-        // 解析接口根本没被调用，需要解析的线路就播不了。
-        final env = await api.parsePlay(
-          vodId: widget.vodId,
-          sid: widget.sid,
-          nid: widget.nid,
-          source: widget.sourceKey,
-          mode: widget.mode == 'parse' ? 'parse' : '',
-        );
-        final Map<String, dynamic> d = asMap(env.payload);
-        final String u = (d['url'] ?? '').toString().trim();
-        if (u.isNotEmpty) {
-          return _Resolved(
-            u,
-            (d['ua'] ?? widget.ua).toString(),
-            (d['mode'] ?? _mode).toString(),
-            env.msg,
-          );
-        }
-        // code==200 但没有 url：按解析失败处理，给出后端 msg
+    if (api == null || widget.vodId <= 0 || widget.nid <= 0) {
+      return _Resolved('', widget.ua, _mode, '解析失败：播放参数不完整');
+    }
+    try {
+      // 由服务器按「播放线路」里配的 direct/parse 决定：客户端不下发 mode，
+      // 旧缓存 / 分享拉起带进来的 direct 也不会把解析线路压成直链。
+      final env = await api.parsePlay(
+        vodId: widget.vodId,
+        sid: widget.sid,
+        nid: widget.nid,
+        source: widget.sourceKey,
+      );
+      final Map<String, dynamic> d = asMap(env.payload);
+      final String u = (d['url'] ?? '').toString().trim();
+      if (u.isEmpty) {
         return _Resolved('', widget.ua, _mode,
-            env.msg.isEmpty ? '暂时无法获取播放地址' : env.msg);
-      } on ApiException catch (e) {
-        // 解析接口失败 / 老后端没有 parse / 未解锁：不直接显示「解析失败」，
-        // 继续走下面的 playUrl 拿原始地址按直链试播（后端解析失败也会
-        // 回退直链下发），全失败时才把可读原因带出去。
-        parseError = e.message;
-      } catch (_) {
-        parseError = '解析接口暂时不可用';
+            env.msg.isEmpty ? '解析失败：未获取到直链' : env.msg);
       }
+      return _Resolved(
+        u,
+        (d['ua'] ?? widget.ua).toString(),
+        (d['mode'] ?? _mode).toString(),
+        env.msg,
+      );
+    } on ApiException catch (e) {
+      // 后端解析失败（code!=200）的 msg 就是「解析失败：原因」，原样展示；
+      // 未登录 / 未解锁等业务错误也照常展示自己的 msg。
+      return _Resolved('', widget.ua, _mode,
+          e.message.isEmpty ? '解析失败' : e.message);
+    } catch (_) {
+      return _Resolved('', widget.ua, _mode, '解析失败：解析服务暂时不可用');
     }
-    if (api != null && widget.vodId > 0 && widget.nid > 0) {
-      try {
-        final env = await api.playUrl(widget.vodId, widget.sid, widget.nid);
-        final String u = (asMap(env.payload)['url'] ?? '').toString().trim();
-        if (u.isNotEmpty) return _Resolved(u, widget.ua, 'direct', '');
-      } catch (_) {}
-    }
-    final String fallback = widget.url.trim();
-    if (fallback.isNotEmpty) {
-      return _Resolved(fallback, widget.ua, 'direct', '');
-    }
-    return _Resolved('', widget.ua, 'direct',
-        parseError.isNotEmpty ? parseError : '这一集暂时没有可用的播放地址');
   }
 
   void _reload() {

@@ -207,39 +207,35 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
     final int nid =
         m['nid'] is int ? m['nid'] as int : int.tryParse('${m['nid'] ?? 0}') ?? 0;
     final String source = (m['source_key'] ?? '').toString();
-    final String mode = (m['mode'] ?? 'direct').toString();
     String url = '';
     String ua = (m['ua'] ?? '').toString();
+    String reason = '';
     final api = context.read<AppState>().api;
     if (api != null && vodId > 0 && nid > 0) {
       try {
+        // 地址只由服务器下发：服务器按线路配置解析，成功只回直链；
+        // 失败直接显示解析失败，不回退 playUrl / 房间里的原始地址。
         final env = await api.parsePlay(
           vodId: vodId,
           sid: sid,
           nid: nid,
           source: source,
-          mode: mode,
         );
         final Map<String, dynamic> d = asMap(env.payload);
         url = (d['url'] ?? '').toString().trim();
         final String u = (d['ua'] ?? '').toString();
         if (u.isNotEmpty) ua = u;
-      } on ApiException catch (_) {
-        // 老后端没解析接口：继续回退
-      } catch (_) {}
+      } on ApiException catch (e) {
+        reason = e.message.isEmpty ? '解析失败' : e.message;
+      } catch (_) {
+        reason = '解析失败：解析服务暂时不可用';
+      }
     }
-    if (url.isEmpty && api != null && vodId > 0 && nid > 0) {
-      try {
-        final env = await api.playUrl(vodId, sid, nid);
-        url = (asMap(env.payload)['url'] ?? '').toString().trim();
-      } catch (_) {}
-    }
-    if (url.isEmpty) url = (m['url'] ?? '').toString().trim();
     if (!mounted) return;
     if (url.isEmpty) {
       setState(() {
         _loading = false;
-        _error = '这一集暂时没有可用的播放地址';
+        _error = reason.isNotEmpty ? reason : '解析失败';
       });
       return;
     }

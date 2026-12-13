@@ -217,15 +217,20 @@ final class VodController extends BaseController
     }
 
     /**
-     * `GET v1.vod/parse?vod_id&sid&nid&source&mode` —— 统一起播入口。
+     * `GET v1.vod/parse?vod_id&sid&nid&source` —— 统一起播入口。
      *
      * 先过与 getPlayUrl 完全相同的按集闸门，再拿真实地址；
-     *   - mode=direct：原样下发，带该线路自定义 UA；
-     *   - mode=parse ：把地址送给后台配的解析接口，按
-     *     {"code":200,"url":"...","msg":"解析成功"} 解析，失败回非 200 业务码 + 可读 msg。
+     * 是否解析**只由服务器上后台「播放线路」的配置决定**，客户端不下发
+     * 也不允许覆盖 mode（旧版把缓存 / 分享拉起里的 direct 当权威，配置成
+     * 解析的线路就被压成直链，解析接口根本没被调用）：
+     *   - 配置 direct：原样下发，带该线路自定义 UA；
+     *   - 配置 parse ：**在服务器上**把地址送给后台配的解析接口，
+     *     解析成功后只把换回的直链下发给客户端（解析接口地址与原始地址
+     *     都不暴露），失败回非 200 业务码 + 可读 msg。
      *
-     * 解析失败也是**业务响应**（HTTP 200 / code!=200），客户端能直接显示原因、
-     * 重试或切回直链，不会变成「500 服务器错误」。
+     * 解析不出直链就是解析失败，不回退原始地址、不让客户端再试直链；
+     * 失败也是**业务响应**（HTTP 200 / code!=200），客户端直接显示「解析失败」，
+     * 完整排障明细（接口地址 / 请求 URL / HTTP 状态 / 响应片段）写服务器日志。
      */
     public function getParse(): void
     {
@@ -259,12 +264,13 @@ final class VodController extends BaseController
             return;
         }
 
+        // 服务器单权威：是否解析、用哪个解析接口，只由后台「播放线路」配置决定。
+        // 以前客户端的 mode 入参能覆盖配置（分享拉起 / 旧详情数据传 direct 就会
+        // 把解析线路压成直链），现在一律忽略客户端 mode，也不再下发解析接口地址。
         $source = $this->input->str('source');
-        $cfg = PlaySourceConfig::of($source);
-        $requested = strtolower($this->input->str('mode'));
-        $mode = ($requested === 'parse' || $requested === 'direct')
-            ? $requested
-            : $cfg['mode'];
+        $cfg = PlaySourceConfig::resolveSource($source, $sid, $vodId);
+        $source = $cfg['key'];
+        $mode = $cfg['mode'];
         $ua = $cfg['ua'];
 
         if ($mode !== 'parse') {
@@ -282,17 +288,12 @@ final class VodController extends BaseController
             : PlaySourceConfig::globalParseApi();
         $result = Parser::resolve($api, $url, $ua);
         if (!$result['ok']) {
-            // 解析接口拿不到地址时**不要直接 502 把播放掐死**：
-            // 仍把原始地址按直链下发给客户端去试（不少站原始地址本身可播，
-            // 或解析接口只是偶发超时），msg 带原因供客户端提示 / 重试。
-            error_log('[qxys] 解析失败回退直链 source=' . $source . ' : ' . $result['msg']);
-            Json::ok([
-                'url' => $url,
-                'ua' => $ua,
-                'mode' => 'direct',
-                'source' => $source,
-                'parse_error' => $result['msg'],
-            ], '解析失败，已回退直链：' . $result['msg']);
+            // 解析不出直链 → 直接判解析失败，不下发原始地址、不回退；
+            // 完整请求明细只写服务器日志，客户端只拿到可读原因。
+            error_log('[qxys] 解析失败 source=' . $source . ' sid=' . $sid
+                . ' vod_id=' . $vodId . ' : ' . $result['msg']
+                . ' | ' . $result['debug']);
+            Json::fail(502, '解析失败：' . $result['msg']);
             return;
         }
         Json::ok([

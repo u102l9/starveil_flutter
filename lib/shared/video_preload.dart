@@ -54,14 +54,14 @@ Future<void> openVideo(Player player, String url, String ua) async {
 ///
 /// 只解析、不播放、不写入播放列表（避免自动连播改变集号与进度上报口径）；
 /// 解析结果由页面按 nid 缓存，用户点下一集时直接用它起播，省掉一次
-/// 解析接口的往返。后端老站点没有 parse 接口时自动回落到 playUrl。
+/// 解析接口的往返。**服务器解析失败时返回空**，不回退原始地址：
+/// 点下一集时再走一次正常的服务端解析，绝不拿直链偷偷试播。
 Future<String> resolveNextEpisodeUrl(
   QixingApi api, {
   required int vodId,
   required int sid,
   required int nextNid,
   required String sourceKey,
-  required String mode,
 }) async {
   if (vodId <= 0 || nextNid <= 0) return '';
   final int next = nextNid;
@@ -71,16 +71,10 @@ Future<String> resolveNextEpisodeUrl(
       sid: sid,
       nid: next,
       source: sourceKey,
-      mode: mode == 'parse' ? 'parse' : '',
     );
-    final String u = (asMap(env.payload)['url'] ?? '').toString().trim();
-    if (u.isNotEmpty) return u;
-  } on ApiException catch (_) {
-    // 老后端没有 v1.vod/parse：走下面的回落
-  } catch (_) {}
-  try {
-    final ApiEnvelope env = await api.playUrl(vodId, sid, next);
     return (asMap(env.payload)['url'] ?? '').toString().trim();
+  } on ApiException catch (_) {
+    return '';
   } catch (_) {
     return '';
   }

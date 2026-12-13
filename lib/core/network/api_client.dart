@@ -107,21 +107,22 @@ class QixingApi {
   /// 播放线路配置：线路中文名 / 播放模式 / 自定义 UA / 解析接口。
   Future<ApiEnvelope> vodSources() => call(ApiPaths.vodSources);
 
-  /// 统一取最终播放地址：后端按线路配置决定 direct 还是 parse，
-  /// 解析失败时返回非 200 的业务码与可读 msg，客户端照常提示并可重试。
+  /// 统一取最终播放地址：后端在**服务器上**按线路配置决定 direct 还是 parse，
+  /// 解析成功只把直链下发，失败返回非 200 的业务码与可读 msg 由客户端
+  /// 直接显示「解析失败」。客户端不下发 mode、也不做任何直链回退：
+  /// 是否解析只由后台「播放线路」配置说了算，避免旧缓存 / 分享拉起把
+  /// 解析线路压成直链。
   Future<ApiEnvelope> parsePlay({
     required int vodId,
     required int sid,
     required int nid,
     String source = '',
-    String mode = '',
   }) =>
       call(ApiPaths.vodParse, query: <String, dynamic>{
         'vod_id': vodId,
         'sid': sid,
         'nid': nid,
         'source': source,
-        'mode': mode,
       });
   // 后端 VodController::getDetail() 读的是 vod_id；旧版只传 id，
   // 详情页会拿到 404「影片不存在」。两个键一起传，兼容新旧实现。
