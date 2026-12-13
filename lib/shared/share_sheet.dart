@@ -1,9 +1,11 @@
+import 'dart:io' show Directory, File, Platform;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../core/platform/capabilities.dart';
 import '../core/share/share_code.dart';
@@ -191,14 +193,13 @@ class _ShareSheetState extends State<_ShareSheet> {
                 await ShareNavigator.copyCommand(context, t);
                 if (context.mounted) Navigator.of(context).pop();
               }),
-              // 海报图片分享：仅安卓（Windows exe 只支持粘贴口令进入页面）
-              if (Capabilities.isAndroid)
-                _ShareTile(Icons.image_outlined, '生成海报分享',
-                    '内置 3 套模板 · 含二维码与影片信息', () {
-                  Navigator.of(context).pop();
-                  showPosterPreview(context, target: t,
-                      subtitle: widget.subtitle);
-                }),
+              // 海报图片分享：安卓 / Windows exe 都支持（可选横版 / 竖版）
+              _ShareTile(Icons.image_outlined, '生成海报分享',
+                  '自选横版 / 竖版 · 大二维码与影片详情', () {
+                Navigator.of(context).pop();
+                showPosterPreview(context, target: t,
+                    subtitle: widget.subtitle);
+              }),
               if (widget.showQr) ...<Widget>[
                 const SizedBox(height: 16),
                 Center(
@@ -307,7 +308,10 @@ class _ShareTile extends StatelessWidget {
       );
 }
 
-/// 海报预览：3 套内置模板切换，导出 PNG 交给系统分享。
+/// 海报版式：竖版 540x800 / 横版 800x450（导出 ×2）。
+enum PosterOrientation { portrait, landscape }
+
+/// 海报预览：横版 / 竖版自选，导出 PNG 后系统分享（安卓）或保存到下载目录（exe）。
 Future<void> showPosterPreview(
   BuildContext context, {
   required ShareTarget target,
@@ -328,14 +332,37 @@ class _PosterPreview extends StatefulWidget {
 }
 
 class _PosterPreviewState extends State<_PosterPreview> {
-  int _template = 1;
+  PosterOrientation _orientation = PosterOrientation.portrait;
   final GlobalKey _posterKey = GlobalKey();
   bool _busy = false;
+
+  /// 固定逻辑画板；导出 pixelRatio=2 → 竖 1080x1600 / 横 1600x900。
+  double get _boardW =>
+      _orientation == PosterOrientation.landscape ? 800 : 540;
+  double get _boardH =>
+      _orientation == PosterOrientation.landscape ? 450 : 800;
+
+  /// Windows exe 没有系统分享通道：把 PNG 存到「下载」目录供用户转发。
+  Future<String> _savePng(List<int> bytes, String name) async {
+    try {
+      final String home = Platform.environment['USERPROFILE'] ?? '';
+      Directory dir = home.isNotEmpty
+          ? Directory('$home/Downloads')
+          : await getApplicationDocumentsDirectory();
+      if (!await dir.exists()) {
+        dir = await getApplicationDocumentsDirectory();
+      }
+      final String path = '${dir.path}${Platform.pathSeparator}$name.png';
+      await File(path).writeAsBytes(bytes, flush: true);
+      return path;
+    } catch (_) {
+      return '';
+    }
+  }
 
   Future<void> _share() async {
     setState(() => _busy = true);
     try {
-      // 等一帧，保证海报图与二维码都已绘制进 RepaintBoundary
       await Future<void>.delayed(const Duration(milliseconds: 120));
       final dynamic obj = _posterKey.currentContext?.findRenderObject();
       if (obj is! RenderRepaintBoundary) return;
@@ -345,11 +372,22 @@ class _PosterPreviewState extends State<_PosterPreview> {
       if (data == null) return;
       final String name =
           '旗星影视-${widget.target.name}'.replaceAll(RegExp(r'[\\/:*?"<>|]'), '');
-      final bool ok = await NativeShareBridge.sharePng(
-          data.buffer.asUint8List(), name);
-      if (mounted && !ok) {
+      final List<int> bytes = data.buffer.asUint8List();
+      late final bool ok;
+      String saved = '';
+      if (Capabilities.isAndroid) {
+        ok = await NativeShareBridge.sharePng(bytes, name);
+      } else {
+        saved = await _savePng(bytes, name);
+        ok = saved.isNotEmpty;
+      }
+      if (!mounted) return;
+      if (!ok) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            const SnackBar(content: Text('海报分享未成功，可稍后重试')));
+            const SnackBar(content: Text('海报生成未成功，可稍后重试')));
+      } else if (saved.isNotEmpty) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text('海报已保存到下载目录：$name.png')));
       }
     } catch (_) {
     } finally {
@@ -359,6 +397,7 @@ class _PosterPreviewState extends State<_PosterPreview> {
 
   @override
   Widget build(BuildContext context) {
+    final double ratio = _boardW / _boardH;
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
@@ -370,27 +409,33 @@ class _PosterPreviewState extends State<_PosterPreview> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Text('选择海报模板',
+              Text('选择海报版式',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600,
                       color: Brand.text)),
               const SizedBox(height: 12),
-              // 固定 540x800 的画板（与模板 1080x1600 同比例），按屏宽缩放。
+              // 预览：按画板比例缩放，RepaintBoundary 内始终是固定逻辑尺寸
               LayoutBuilder(
                 builder: (BuildContext c, BoxConstraints box) {
-                  final double w = (box.maxWidth - 20).clamp(180.0, 360.0);
+                  double w = box.maxWidth - 20;
+                  double h = w / ratio;
+                  final double maxH = 420;
+                  if (h > maxH) {
+                    h = maxH;
+                    w = h * ratio;
+                  }
                   return SizedBox(
                     width: w,
-                    height: w * 800 / 540,
-                    child: RepaintBoundary(
-                      key: _posterKey,
-                      child: FittedBox(
-                        fit: BoxFit.fill,
+                    height: h,
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: RepaintBoundary(
+                        key: _posterKey,
                         child: SizedBox(
-                          width: 540,
-                          height: 800,
+                          width: _boardW,
+                          height: _boardH,
                           child: PosterView(
                             target: widget.target,
-                            template: _template,
+                            orientation: _orientation,
                             subtitle: widget.subtitle,
                             origin: context.read<AppState>().origin,
                           ),
@@ -404,19 +449,16 @@ class _PosterPreviewState extends State<_PosterPreview> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  for (int i = 1; i <= 3; i++)
+                  for (final PosterOrientation o in PosterOrientation.values)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: ChoiceChip(
-                        label: Text('模板 $i',
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: _template == i
-                                    ? Colors.white
-                                    : Brand.text)),
-                        selected: _template == i,
+                        label: Text(o == PosterOrientation.portrait
+                            ? '竖版海报'
+                            : '横版海报'),
+                        selected: _orientation == o,
                         selectedColor: Brand.accent,
-                        onSelected: (_) => setState(() => _template = i),
+                        onSelected: (_) => setState(() => _orientation = o),
                       ),
                     ),
                 ],
@@ -433,7 +475,9 @@ class _PosterPreviewState extends State<_PosterPreview> {
                   Expanded(
                     child: FilledButton(
                       onPressed: _busy ? null : _share,
-                      child: Text(_busy ? '生成中…' : '分享图片'),
+                      child: Text(_busy
+                          ? '生成中…'
+                          : (Capabilities.isAndroid ? '分享图片' : '保存并分享')),
                     ),
                   ),
                 ],
@@ -446,139 +490,256 @@ class _PosterPreviewState extends State<_PosterPreview> {
   }
 }
 
-/// 海报画板：模板底图 + 影片海报 + 影片详情 + 二维码（内容为介绍页链接）。
+/// 超过 max 个字符就截断加省略号（详情过多不铺满版面）。
+String clipText(String s, int max) {
+  final String t = s.trim();
+  if (t.length <= max) return t;
+  return '${t.substring(0, max)}…';
+}
+
+/// 海报画板：一套专用底图（横/竖各一张），各内容区域按固定坐标叠加。
+/// 二维码逻辑尺寸 150（导出 ×2 = 300px），白底安静区由底图预留，足够扫。
 class PosterView extends StatelessWidget {
   const PosterView({
     super.key,
     required this.target,
-    required this.template,
+    required this.orientation,
     required this.origin,
     this.subtitle = '',
   });
   final ShareTarget target;
-  final int template;
+  final PosterOrientation orientation;
   final String origin;
   final String subtitle;
 
-  @override
-  Widget build(BuildContext context) {
-    final bool dark = template == 2;
-    final Color text = dark ? const Color(0xFFF7F1E4) : const Color(0xFF7A2E2E);
-    final Color sub = dark
-        ? const Color(0xFFD8C7A8)
-        : const Color(0xFF9A7A5A);
-    final String poster = resolveImage(target.pic, origin);
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        Image.asset('assets/poster_templates/poster_$template.png',
-            fit: BoxFit.fill),
-        // 影片海报（模板预留的方框位 250..830 × 250..1020 → 比例 0.675）
-        Positioned(
-          left: 130,
-          top: 125,
-          width: 280,
-          height: 380,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: poster.isEmpty
-                ? Container(color: const Color(0xFFE7DBC4))
-                : Image.network(poster,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        Container(color: const Color(0xFFE7DBC4))),
-          ),
-        ),
-        // 影片详情
-        Positioned(
-          left: 140,
-          right: 140,
-          top: 530,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              Text(target.name,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 27,
-                      fontWeight: FontWeight.w700,
-                      color: text,
-                      decoration: TextDecoration.none)),
-              const SizedBox(height: 7),
-              Text(_detailLine(),
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 13,
-                      color: sub,
-                      decoration: TextDecoration.none)),
-              if (subtitle.trim().isNotEmpty) ...<Widget>[
-                const SizedBox(height: 5),
-                Text(subtitle.trim(),
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 11.5,
-                        color: sub,
-                        decoration: TextDecoration.none)),
-              ],
-            ],
-          ),
-        ),
-        // 二维码 + 品牌
-        Positioned(
-          left: 140,
-          right: 140,
-          bottom: 62,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Container(
-                padding: const EdgeInsets.all(7),
-                color: Colors.white,
-                child: QrImageView(
-                  data: ShareCode.webLink(target),
-                  size: 92,
-                  backgroundColor: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text('旗星影视',
-                      style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: text,
-                          decoration: TextDecoration.none)),
-                  const SizedBox(height: 5),
-                  Text('扫码直达 · 好片随时开场',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: sub,
-                          decoration: TextDecoration.none)),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  static const Color _ink = Color(0xFF7A2E2E);
+  static const Color _subInk = Color(0xFF9A7A5A);
+
+  String get _asset => orientation == PosterOrientation.landscape
+      ? 'assets/poster/poster_landscape.png'
+      : 'assets/poster/poster_portrait.png';
+
+  String get _image => resolveImage(target.pic, origin);
+  String get _detail => clipText(
+      _detailLine(),
+      orientation == PosterOrientation.landscape ? 36 : 20);
 
   String _detailLine() {
     final List<String> bits = <String>[];
     if (target.sourceName.trim().isNotEmpty) bits.add(target.sourceName.trim());
     if (target.epName.trim().isNotEmpty) bits.add(target.epName.trim());
-    if (target.isWatch && target.roomCode.isNotEmpty) {
-      bits.add('一起看房间');
-    }
+    if (target.isWatch && target.roomCode.isNotEmpty) bits.add('一起看房间');
+    if (subtitle.trim().isNotEmpty) bits.add(subtitle.trim());
     return bits.isEmpty ? '好片，随时开场' : bits.join(' · ');
   }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          Image.asset(_asset, fit: BoxFit.fill),
+          if (orientation == PosterOrientation.portrait)
+            ..._portrait()
+          else
+            ..._landscape(),
+        ],
+      );
+
+  Widget _posterImage(double left, double top, double w, double h,
+          double radius) =>
+      Positioned(
+        left: left,
+        top: top,
+        width: w,
+        height: h,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: _image.isEmpty
+              ? const SizedBox.expand()
+              : Image.network(_image,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.expand()),
+        ),
+      );
+
+  Widget _qr(double left, double top) => Positioned(
+        left: left,
+        top: top,
+        width: 150,
+        height: 150,
+        child: QrImageView(
+          data: ShareCode.webLink(target),
+          size: 150,
+          padding: const EdgeInsets.all(0),
+          backgroundColor: Colors.white,
+        ),
+      );
+
+  /// 竖版：品牌(40..110) / 海报(60,128,420x292) / 详情(60,436..586)
+  ///       / 二维码(54,607) / 提示(240,620..760)
+  List<Widget> _portrait() => <Widget>[
+        _posterImage(66, 134, 408, 280, 10),
+        // 品牌标题
+        Positioned(
+          left: 112,
+          top: 48,
+          width: 380,
+          child: Text('旗星影视',
+              style: TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w700,
+                  color: _ink,
+                  decoration: TextDecoration.none)),
+        ),
+        // 详情区
+        Positioned(
+          left: 60,
+          top: 440,
+          width: 420,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(clipText(target.name, 12),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                      decoration: TextDecoration.none)),
+              const SizedBox(height: 10),
+              Text(_detail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 17,
+                      color: _subInk,
+                      decoration: TextDecoration.none)),
+              const SizedBox(height: 8),
+              Text(clipText(_slogan(), 30),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.6,
+                      color: _subInk,
+                      decoration: TextDecoration.none)),
+            ],
+          ),
+        ),
+        // 二维码：白框 40..218 × 598..766，内容 150 居中偏上
+        _qr(54, 607),
+        // 提示区
+        Positioned(
+          left: 240,
+          top: 670,
+          width: 240,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text('扫码直达',
+                  style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                      decoration: TextDecoration.none)),
+              const SizedBox(height: 10),
+              Text('好片，随时开场\n浏览器打开介绍页 → 进入 APP',
+                  style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.7,
+                      color: _subInk,
+                      decoration: TextDecoration.none)),
+            ],
+          ),
+        ),
+      ];
+
+  /// 横版：海报(42,46,328x278) / 品牌(96,352) / 详情(400,48..252)
+  ///       / 二维码(620,267) / 提示(400,290..400)
+  List<Widget> _landscape() => <Widget>[
+        _posterImage(42, 46, 328, 278, 8),
+        Positioned(
+          left: 100,
+          top: 352,
+          width: 260,
+          child: Text('旗星影视',
+              style: const TextStyle(
+                  fontSize: 27,
+                  fontWeight: FontWeight.w700,
+                  color: _ink,
+                  decoration: TextDecoration.none)),
+        ),
+        // 详情区
+        Positioned(
+          left: 400,
+          top: 52,
+          width: 370,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(clipText(target.name, 10),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                      decoration: TextDecoration.none)),
+              const SizedBox(height: 14),
+              Text(_detail,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 17,
+                      height: 1.6,
+                      color: _subInk,
+                      decoration: TextDecoration.none)),
+              const SizedBox(height: 12),
+              Text(clipText(_slogan(), 36),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.6,
+                      color: _subInk,
+                      decoration: TextDecoration.none)),
+            ],
+          ),
+        ),
+        // 二维码：白框 610..780 × 262..422，内容 150 居中
+        _qr(620, 267),
+        // 提示区
+        Positioned(
+          left: 400,
+          top: 292,
+          width: 190,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text('扫码直达',
+                  style: const TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                      decoration: TextDecoration.none)),
+              const SizedBox(height: 10),
+              Text('好片，随时开场\n浏览器打开介绍页\n→ 进入 APP 打开',
+                  style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.7,
+                      color: _subInk,
+                      decoration: TextDecoration.none)),
+            ],
+          ),
+        ),
+      ];
+
+  String _slogan() => target.isWatch
+      ? '和好友一起看，进度同步不错过'
+      : '旗星影视 · 复制口令或扫码，打开即直达这一集';
 }

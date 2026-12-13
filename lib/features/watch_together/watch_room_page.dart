@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import '../../core/platform/capabilities.dart';
 import '../../core/share/share_code.dart';
 import '../../shared/responsive.dart';
 import '../../shared/share_sheet.dart';
@@ -198,11 +197,10 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
         title: '一起看 · ${s.code}',
         showBack: true,
         actions: <Widget>[
-          // 二维码邀请 / 口令 / 海报分享（仅安卓）
-          if (Capabilities.isAndroid)
-            BarIcon(
-                icon: Icons.qr_code_rounded,
-                onTap: () => _openInvite(s)),
+          // 二维码邀请 / 口令 / 海报分享：两端都支持，软件内扫码仅安卓
+          BarIcon(
+              icon: Icons.qr_code_rounded,
+              onTap: () => _openInvite(s)),
           BarIcon(
               icon: Icons.copy_all_rounded,
               onTap: () async {

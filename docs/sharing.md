@@ -45,6 +45,7 @@
 | 二维码 | `http://ys.qist.top:81/share.html?c=<加密码>` | 浏览器打开介绍页，页内「进入 APP 打开」按钮拉起 App；App 也能直接接管该链接 |
 | 剪贴板 | 分享文案里含 `⟪QXYS1.…⟫` | 冷启动 / 回前台读取第一个剪贴板，识别后自动进入指定页面 |
 | 软件内扫码 | 扫上面的二维码 | 仅安卓，`mobile_scanner` 识别后直接按分享码进页面 |
+| 相册选图扫码 | 从系统相册选一张含二维码的图片 | 仅安卓，`ACTION_OPEN_DOCUMENT` 复制到缓存后走 `analyzeImage` 离线解析 |
 
 口令文案示例（优化后）：
 
@@ -69,22 +70,40 @@
 详情页与播放页的分享面板都能**切换直达页面（详情页 / 播放页）**、
 **选择播放源与剧集**；一起看房间页固定进房间。
 
+### 平台边界
+
+- 口令（复制 / 粘贴 / 剪贴板识别）、二维码邀请展示、海报图片分享：
+  **安卓与 Windows exe 都支持**。
+- 软件内扫码（相机 / 相册选图）、外部拉起：仅安卓。
+- exe 的「生成海报分享」= 导出 PNG 到系统「下载」目录并提示文件名，
+  由用户自行转发；没有系统分享面板与相册扫码。
+
+### 我的页口令入口
+
 「我的 → 口令」页（`lib/features/command_page.dart`）：安卓与 Windows exe
 都能粘贴分享口令 / 链接进入指定页面，也可一键读取剪贴板。
 
-### 平台边界
+## 三、海报图片分享（一套专用底图，横竖两版）
 
-- 二维码邀请、软件内扫码、海报图片分享、外部拉起：`Capabilities.isAndroid` 才显示。
-- Windows exe：只支持在「我的 → 口令」里粘贴口令进入分享页面。
+一套海报专用图片，只有横版 / 竖版两张底图，不再做多套模板；
+区域在底图里就画好骨架，Flutter 侧按同一套坐标叠加内容，严格不越界。
 
-## 三、海报图片分享
+| 版式 | 逻辑画板 → 导出尺寸 | 影片海报位 | 详情区 | 二维码位（含白底安静区） | 扫码提示区 |
+|---|---|---|---|---|---|
+| 竖版 | 540×800 → 1080×1600 | (66,134) 408×280 | (60,440) 420 宽 | (54,607) 150×150 | (240,670) |
+| 横版 | 800×450 → 1600×900 | (42,46) 328×278 | (400,52) 370 宽 | (620,267) 150×150 | (400,292) |
 
-- `assets/poster_templates/poster_1..3.png`：3 套内置品牌模板
-  （米色胶片 / 深色影院 / 朱红主视觉），1080×1600。
-- `PosterView` 把模板底图、影片海报、片名、线路/集数、二维码合成为
-  540×800 画板，二维码内容就是介绍页链接（扫码拉起 App 到同一页面）。
-- 预览页可切模板，`RepaintBoundary` 导出 PNG 后由 `NativeShareBridge.sharePng`
-  写进相册并调系统 `ACTION_SEND` 分享（安卓）；不引入 share_plus 等平台插件。
+- 底图：`assets/poster/poster_portrait.png`、`poster_landscape.png`，
+  画外框 / 胶片齿孔 / 海报位 / 详情分隔线 / 二维码大白底框 / 品牌星框。
+- 二维码逻辑 150×150，`pixelRatio: 2.0` 导出后是 **300×300 px**，
+  外加底图的白色安静区，横竖两版都足够扫。
+- 详情过多一律截断：片名竖 12 / 横 10 字，线路·集数·简介合并
+  竖 20 / 横 36 字，标语竖 30 / 横 36 字，超出补 `…`（`clipText`），
+  并配 `maxLines` + `TextOverflow.ellipsis` 双保险。
+- 面板里 `ChoiceChip` 自选「竖版海报 / 横版海报」，二维码内容始终是
+  介绍页链接（扫码 → 介绍页 → 拉起 App 到同一页面）。
+- 安卓导出后写相册并调系统 `ACTION_SEND`；exe 保存到
+  `%USERPROFILE%/Downloads`（找不到则落应用文档目录）并提示文件名。
 - 详情页、播放页、一起看房间页都能生成海报。
 
 ## 四、落地文件
@@ -92,7 +111,8 @@
 - 加密 / 链接 / 文案：`lib/core/share/share_code.dart`
 - 导航 / 剪贴板 / intent：`lib/core/share/share_navigator.dart`
 - 分享面板 / 海报：`lib/shared/share_sheet.dart`
-- 口令页 / 扫码页：`lib/features/command_page.dart`、`scan_page.dart`
+- 口令页 / 扫码页：`lib/features/command_page.dart`、`scan_page.dart`（相机 + 相册选图）
+- 海报专用底图：`assets/poster/poster_portrait.png`、`poster_landscape.png`
 - 安卓：`ci/android/app/src/main/AndroidManifest.xml`（VIEW 过滤器）、
   `.../MainActivity.kt`（`consumeIntentLink` / `sharePng` / `onNewIntent`）
 - 介绍页：`server/share.html`

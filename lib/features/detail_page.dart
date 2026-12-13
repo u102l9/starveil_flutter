@@ -433,15 +433,7 @@ class _MovieBodyState extends State<_MovieBody>
 
   /// 分享面板：口令 / 海报 / 可选线路与剧集 / 直达详情页或播放页。
   void _openShare() async {
-    // Windows exe 端只保留「复制片名」；分享面板 / 海报 / 二维码仅安卓。
-    if (!Capabilities.isAndroid) {
-      await Clipboard.setData(ClipboardData(text: _vod.name));
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('片名已复制')));
-      }
-      return;
-    }
+    // 口令与海报分享两端都支持；软件内扫码仅安卓。
     if (_groups.isEmpty) return;
     final PlayGroup g = _groups[_gi.clamp(0, _groups.length - 1)];
     final int ei = _ei.clamp(0, g.episodes.length - 1);

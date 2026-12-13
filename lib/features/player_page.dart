@@ -378,8 +378,8 @@ class _PlayerPageState extends State<PlayerPage>
           title: widget.title,
           showBack: true,
           actions: <Widget>[
-            // 分享：口令 / 海报 / 可选线路与剧集（仅安卓）
-            if (Capabilities.isAndroid && widget.vodId > 0)
+            // 分享：口令 / 海报 / 可选线路与剧集（安卓与 exe 都支持）
+            if (widget.vodId > 0)
               BarIcon(icon: Icons.share_outlined, onTap: _openShare),
             // 从老入口误进直接播放页时，一键回到有播放源/选集/猜你喜欢的详情页。
             if (widget.vodId > 0)

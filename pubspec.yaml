@@ -61,5 +61,5 @@ flutter:
   # 开屏品牌图（1440x3200 QHD，Flutter 首帧即展示，不依赖网络）
   assets:
     - assets/splash/
-    # 3 套内置海报模板（生成海报图片分享用）
-    - assets/poster_templates/
+    # 一套海报专用底图（竖版 / 横版，区域已规划）
+    - assets/poster/

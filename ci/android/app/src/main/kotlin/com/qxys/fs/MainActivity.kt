@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import java.io.File
 import android.provider.MediaStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -33,6 +34,10 @@ class MainActivity : FlutterActivity() {
                         val name = call.argument<String>("name") ?: "旗星影视海报"
                         result.success(if (bytes == null) false else sharePng(bytes, name))
                     }
+                    "pickImagePath" -> {
+                        pendingPick = result
+                        pickImage()
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -45,6 +50,43 @@ class MainActivity : FlutterActivity() {
             intent?.data = null
         }
         return link
+    }
+
+    /** 从相册选二维码图片：拿 content:// 复制成 App 缓存里的普通文件。 */
+    private var pendingPick: MethodChannel.Result? = null
+
+    private fun pickImage() {
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            }
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent.createChooser(intent, "选择二维码图片"), REQ_PICK)
+        } catch (e: Exception) {
+            pendingPick?.success(null)
+            pendingPick = null
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PICK) return
+        val uri = if (resultCode == RESULT_OK) data?.data else null
+        val path = uri?.let { copyToCache(it) }
+        pendingPick?.success(path)
+        pendingPick = null
+    }
+
+    private fun copyToCache(uri: Uri): String? = try {
+        val file = File(cacheDir, "qr_pick_${System.currentTimeMillis()}.img")
+        contentResolver.openInputStream(uri)?.use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+        }
+        if (file.length() > 0) file.absolutePath else null
+    } catch (e: Exception) {
+        null
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -91,5 +133,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val CHANNEL = "com.qxys.fs/native"
+        private const val REQ_PICK = 1001
     }
 }

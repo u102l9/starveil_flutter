@@ -237,8 +237,17 @@ ck('base64UrlEncode' in sc and 'QXYS1.' in sc and
 ck('captureExternal' in sn and 'Clipboard.getData' in sn and
    "path: '/command'" in app and "path: '/scan'" in app,
    '剪贴板 / 外部拉起 / 口令页与扫码页路由不全')
-ck('QrImageView' in ss and 'poster_$template' in ss and
-   'showPosterPreview' in ss, '海报二维码 / 3 套模板 / 导出分享不全')
+ck('QrImageView' in ss and 'poster_landscape.png' in ss and
+   'poster_portrait.png' in ss and 'showPosterPreview' in ss,
+   '海报二维码 / 横竖专用底图 / 导出分享不全')
+ck('PosterOrientation' in ss and 'clipText' in ss and
+   'size: 150' in ss and 'pixelRatio: 2.0' in ss,
+   '海报版式自选 / 详情截断 / 大二维码与高清导出不全')
+ck('_savePng' in ss and 'USERPROFILE' in ss,
+   'exe 端海报保存分享缺失')
+ck('analyzeImage' in scan and 'pickImagePath' in sn and
+   'pickImagePath' in kt and 'onActivityResult' in kt,
+   '相册选图扫码链路不全')
 ck("title: '口令'" in cmd and "title: '口令'" in user,
    '我的页口令入口缺失')
 ck('MobileScanner(' in scan and 'ShareNavigator.openText' in scan,

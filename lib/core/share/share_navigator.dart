@@ -26,6 +26,18 @@ class NativeShareBridge {
     }
   }
 
+  /// 从系统相册选一张图片，复制到 App 缓存后返回本地路径，
+  /// 供 mobile_scanner 的 analyzeImage 解析二维码（仅安卓实现）。
+  static Future<String?> pickImagePath() async {
+    try {
+      return await _channel.invokeMethod<String>('pickImagePath');
+    } on MissingPluginException catch (_) {
+      return null;
+    } on PlatformException catch (_) {
+      return null;
+    }
+  }
+
   /// 系统分享图片（安卓把 PNG 写进相册再发 ACTION_SEND）。
   static Future<bool> sharePng(List<int> bytes, String name) async {
     try {
