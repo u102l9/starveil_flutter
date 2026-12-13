@@ -22,7 +22,7 @@ dependencies:
   # 分享码加密（纯 Dart，无平台代码）
   crypto: ^3.0.3
   # 海报 / 一起看邀请二维码生成（纯 Dart Widget）
-  qr_flutter: ^4.2.0
+  qr_flutter: ^4.1.0
   # 软件内扫码：钉 5.2.1，同时兼容两端 Flutter（Android 3.29 / Windows 3.24）
   mobile_scanner: 5.2.1
   intl: ^0.19.0
