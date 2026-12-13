@@ -342,17 +342,30 @@ class _PosterPreviewState extends State<_PosterPreview> {
   double get _boardH =>
       _orientation == PosterOrientation.landscape ? 450 : 800;
 
-  /// Windows exe 没有系统分享通道：把 PNG 存到「下载」目录供用户转发。
+  /// exe 没有系统分享通道：PNG 存到**安装目录下的独立文件夹**。
+  /// `Platform.resolvedExecutable` 是 exe 自身完整路径，父目录即安装目录；
+  /// 装到 Program Files 等只读位置时回退到应用文档目录，返回实际路径。
   Future<String> _savePng(List<int> bytes, String name) async {
     try {
-      final String home = Platform.environment['USERPROFILE'] ?? '';
-      Directory dir = home.isNotEmpty
-          ? Directory('$home/Downloads')
-          : await getApplicationDocumentsDirectory();
-      if (!await dir.exists()) {
-        dir = await getApplicationDocumentsDirectory();
+      final String sep = Platform.pathSeparator;
+      final String installDir = File(Platform.resolvedExecutable).parent.path;
+      Directory dir = Directory('$installDir${sep}海报分享');
+      bool writable = true;
+      try {
+        if (!await dir.exists()) await dir.create(recursive: true);
+        // 先写探针再删掉，确认目录真的可写（安装目录常无写权限）
+        final File probe = File('${dir.path}${sep}.write_test');
+        await probe.writeAsString('ok');
+        await probe.delete();
+      } catch (_) {
+        writable = false;
       }
-      final String path = '${dir.path}${Platform.pathSeparator}$name.png';
+      if (!writable) {
+        final Directory docs = await getApplicationDocumentsDirectory();
+        dir = Directory('${docs.path}${sep}旗星影视${sep}海报分享');
+        if (!await dir.exists()) await dir.create(recursive: true);
+      }
+      final String path = '${dir.path}${sep}$name.png';
       await File(path).writeAsBytes(bytes, flush: true);
       return path;
     } catch (_) {
@@ -387,7 +400,7 @@ class _PosterPreviewState extends State<_PosterPreview> {
             const SnackBar(content: Text('海报生成未成功，可稍后重试')));
       } else if (saved.isNotEmpty) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(content: Text('海报已保存到下载目录：$name.png')));
+            SnackBar(content: Text('海报已保存到：$saved')));
       }
     } catch (_) {
     } finally {

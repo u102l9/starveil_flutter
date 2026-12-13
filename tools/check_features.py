@@ -234,17 +234,22 @@ ck('consumeIntentLink' in kt and 'sharePng' in kt and 'onNewIntent' in kt,
 ck('base64UrlEncode' in sc and 'QXYS1.' in sc and
    'qxysLink' in sc and 'webLink' in sc and 'fromText' in sc,
    '分享码加密 / 三类入口链接 / 文本识别不全')
-ck('captureExternal' in sn and 'Clipboard.getData' in sn and
+ck('captureExternal' in sn and 'consumeIntentLink' in sn and
    "path: '/command'" in app and "path: '/scan'" in app,
-   '剪贴板 / 外部拉起 / 口令页与扫码页路由不全')
+   '外部拉起 / 口令页与扫码页路由不全')
+ck('Clipboard.getData' not in sn and 'Clipboard.getData' not in cmd and
+   '_readClipboard' not in cmd and '软件不会自动读取剪贴板' in cmd,
+   '口令仍在自动读剪贴板（应只能手动粘贴）')
+ck('Clipboard.setData' in sn, '复制分享口令的写入能力被误删')
 ck('QrImageView' in ss and 'poster_landscape.png' in ss and
    'poster_portrait.png' in ss and 'showPosterPreview' in ss,
    '海报二维码 / 横竖专用底图 / 导出分享不全')
 ck('PosterOrientation' in ss and 'clipText' in ss and
    'size: 150' in ss and 'pixelRatio: 2.0' in ss,
    '海报版式自选 / 详情截断 / 大二维码与高清导出不全')
-ck('_savePng' in ss and 'USERPROFILE' in ss,
-   'exe 端海报保存分享缺失')
+ck('_savePng' in ss and 'Platform.resolvedExecutable' in ss and
+   '海报分享' in ss and '.write_test' in ss,
+   'exe 海报未保存到安装目录独立文件夹（含只读回退探测）')
 ck('analyzeImage' in scan and 'pickImagePath' in sn and
    'pickImagePath' in kt and 'onActivityResult' in kt,
    '相册选图扫码链路不全')

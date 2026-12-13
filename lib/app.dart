@@ -202,8 +202,9 @@ class _QixingAppState extends State<QixingApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // 冷启动：先读外部拉起的链接，没有再读第一个剪贴板（口令分享）。
-    // 结果挂到 AppState，由开屏结束后消费，避免被 splash 的 go('/shell') 覆盖。
+    // 冷启动：只查外部拉起的链接，不读取剪贴板；
+    // 口令统一由「我的 → 口令」页手动粘贴使用。结果挂到 AppState，
+    // 由开屏结束后消费，避免被 splash 的 go('/shell') 覆盖。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ShareNavigator.captureExternal(context);
     });
@@ -212,7 +213,7 @@ class _QixingAppState extends State<QixingApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
-      // 回前台 / 被新 intent 拉起：再查一次 intent 与剪贴板
+      // 回前台 / 被新 intent 拉起：再查一次 intent
       ShareNavigator.captureExternal(context);
     }
   }

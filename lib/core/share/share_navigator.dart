@@ -56,12 +56,12 @@ class NativeShareBridge {
 class ShareNavigator {
   ShareNavigator._();
 
-  /// 已处理过的加密码，避免同一条剪贴板/intent 反复弹页面。
+  /// 已处理过的加密码，避免同一条 intent 反复弹页面。
   static String _lastHandled = '';
 
   static void reset() => _lastHandled = '';
 
-  /// 从一段文本（剪贴板 / 扫码 / intent data）识别并进入指定页面。
+  /// 从一段文本（粘贴的口令 / 扫码结果 / intent data）识别并进入指定页面。
   /// 返回是否识别成功。
   static bool openText(BuildContext context, String text) {
     final ShareCodeHit? hit = ShareCode.fromText(text);
@@ -76,17 +76,10 @@ class ShareNavigator {
   static Future<void> captureExternal(BuildContext context) async {
     final AppState state = context.read<AppState>();
     if (state.pendingShare != null) return;
-    String? raw = await NativeShareBridge.consumeIntentLink();
-    ShareCodeHit? hit = raw == null ? null : ShareCode.fromText(raw);
-    if (hit == null) {
-      // 读取第一个剪贴板（口令分享）
-      try {
-        final ClipboardData? data =
-            await Clipboard.getData(Clipboard.kTextPlain);
-        final String t = data?.text?.trim() ?? '';
-        if (t.isNotEmpty) hit = ShareCode.fromText(t);
-      } catch (_) {}
-    }
+    // 只处理外部拉起的链接；口令不再自动读剪贴板，
+    // 由用户在「我的 → 口令」页手动粘贴使用。
+    final String? raw = await NativeShareBridge.consumeIntentLink();
+    final ShareCodeHit? hit = raw == null ? null : ShareCode.fromText(raw);
     if (hit == null || hit.code == _lastHandled) return;
     _lastHandled = hit.code;
     state.pendingShare = hit.target;

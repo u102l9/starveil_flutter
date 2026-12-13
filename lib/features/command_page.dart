@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/services.dart';
 import '../core/platform/capabilities.dart';
 import '../core/share/share_code.dart';
 import '../core/share/share_navigator.dart';
@@ -9,7 +8,7 @@ import '../shared/widgets.dart';
 import '../theme.dart';
 
 /// 「我的 → 口令」：粘贴好友的分享口令 / 链接，直接进入指定页面。
-/// 安卓与 Windows exe 都有这个入口（exe 端仅支持粘贴口令进入分享页面）。
+/// 安卓与 Windows exe 都有这个入口；口令只通过手动粘贴使用，不自动读剪贴板。
 class CommandPage extends StatefulWidget {
   const CommandPage({super.key});
 
@@ -25,17 +24,6 @@ class _CommandPageState extends State<CommandPage> {
   void dispose() {
     _ctrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _readClipboard() async {
-    try {
-      final ClipboardData? d = await Clipboard.getData(Clipboard.kTextPlain);
-      final String t = d?.text?.trim() ?? '';
-      if (t.isNotEmpty) {
-        _ctrl.text = t;
-        setState(() => _error = null);
-      }
-    } catch (_) {}
   }
 
   void _open() {
@@ -67,9 +55,9 @@ class _CommandPageState extends State<CommandPage> {
                       color: Brand.text)),
               const SizedBox(height: Spacing.md),
               Text(
-                '复制好友发来的旗星影视分享口令，粘贴到下面，\n'
-                '会自动进入对应影片、剧集或一起看房间。\n'
-                '直接打开 App 时，也会自动识别剪贴板里的第一条口令。',
+                '复制好友发来的旗星影视分享口令，手动粘贴到下面，\n'
+                '点「进入页面」直达对应影片、剧集或一起看房间。\n'
+                '软件不会自动读取剪贴板。',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12.5, height: 1.8, color: Brand.sub),
               ),
@@ -96,24 +84,13 @@ class _CommandPageState extends State<CommandPage> {
                     style: TextStyle(fontSize: 12, color: Brand.danger)),
               ],
               const SizedBox(height: Spacing.lg),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _readClipboard,
-                      icon: const Icon(Icons.content_paste_rounded, size: 17),
-                      label: const Text('读取剪贴板'),
-                    ),
-                  ),
-                  const SizedBox(width: Spacing.md),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _open,
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 17),
-                      label: const Text('进入页面'),
-                    ),
-                  ),
-                ],
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _open,
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+                  label: const Text('进入页面'),
+                ),
               ),
               if (Capabilities.isAndroid) ...<Widget>[
                 const SizedBox(height: Spacing.md),

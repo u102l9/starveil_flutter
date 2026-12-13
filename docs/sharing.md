@@ -41,9 +41,9 @@
 
 | 入口 | 内容 | 落地 |
 |---|---|---|
-| 口令 / 外部拉起 | `qxys://open?c=<加密码>` | 安卓 VIEW 过滤器拉起 App，App 自动识别进入指定页面 |
+| 外部拉起 | `qxys://open?c=<加密码>` | 安卓 VIEW 过滤器拉起 App，App 自动识别进入指定页面 |
 | 二维码 | `http://ys.qist.top:81/share.html?c=<加密码>` | 浏览器打开介绍页，页内「进入 APP 打开」按钮拉起 App；App 也能直接接管该链接 |
-| 剪贴板 | 分享文案里含 `⟪QXYS1.…⟫` | 冷启动 / 回前台读取第一个剪贴板，识别后自动进入指定页面 |
+| 口令粘贴 | 分享文案里含 `⟪QXYS1.…⟫` | 手动粘贴到「我的 → 口令」页进入指定页面；软件不自动读剪贴板 |
 | 软件内扫码 | 扫上面的二维码 | 仅安卓，`mobile_scanner` 识别后直接按分享码进页面 |
 | 相册选图扫码 | 从系统相册选一张含二维码的图片 | 仅安卓，`ACTION_OPEN_DOCUMENT` 复制到缓存后走 `analyzeImage` 离线解析 |
 
@@ -72,16 +72,18 @@
 
 ### 平台边界
 
-- 口令（复制 / 粘贴 / 剪贴板识别）、二维码邀请展示、海报图片分享：
+- 口令（复制 / 手动粘贴进入）、二维码邀请展示、海报图片分享：
   **安卓与 Windows exe 都支持**。
 - 软件内扫码（相机 / 相册选图）、外部拉起：仅安卓。
-- exe 的「生成海报分享」= 导出 PNG 到系统「下载」目录并提示文件名，
-  由用户自行转发；没有系统分享面板与相册扫码。
+- 两端都**不自动读取剪贴板**，口令只能在「我的 → 口令」页手动粘贴使用；
+  写剪贴板（复制分享口令 / 邀请码）不受影响。
+- exe 的「生成海报分享」= 导出 PNG 到安装目录下的 `海报分享` 文件夹
+  并提示完整路径，由用户自行转发；没有系统分享面板与相册扫码。
 
 ### 我的页口令入口
 
 「我的 → 口令」页（`lib/features/command_page.dart`）：安卓与 Windows exe
-都能粘贴分享口令 / 链接进入指定页面，也可一键读取剪贴板。
+都能手动粘贴分享口令 / 链接进入指定页面，不再提供读取剪贴板按钮。
 
 ## 三、海报图片分享（一套专用底图，横竖两版）
 
@@ -103,13 +105,14 @@
 - 面板里 `ChoiceChip` 自选「竖版海报 / 横版海报」，二维码内容始终是
   介绍页链接（扫码 → 介绍页 → 拉起 App 到同一页面）。
 - 安卓导出后写相册并调系统 `ACTION_SEND`；exe 保存到
-  `%USERPROFILE%/Downloads`（找不到则落应用文档目录）并提示文件名。
+  `Platform.resolvedExecutable` 父目录下的 `海报分享` 文件夹并提示完整路径，
+  安装目录只读时（如 Program Files）自动回退到应用文档目录 `旗星影视/海报分享`。
 - 详情页、播放页、一起看房间页都能生成海报。
 
 ## 四、落地文件
 
 - 加密 / 链接 / 文案：`lib/core/share/share_code.dart`
-- 导航 / 剪贴板 / intent：`lib/core/share/share_navigator.dart`
+- 导航 / intent：`lib/core/share/share_navigator.dart`
 - 分享面板 / 海报：`lib/shared/share_sheet.dart`
 - 口令页 / 扫码页：`lib/features/command_page.dart`、`scan_page.dart`（相机 + 相册选图）
 - 海报专用底图：`assets/poster/poster_portrait.png`、`poster_landscape.png`

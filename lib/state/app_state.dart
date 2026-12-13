@@ -54,7 +54,7 @@ class AppState extends ChangeNotifier {
   /// 避免多个预加载任务同时写缓存。
   int _generation = 0;
 
-  /// 冷启动由外部链接 / 剪贴板口令带进来的目标页，开屏结束后消费。
+  /// 冷启动由外部链接带进来的目标页，开屏结束后消费。
   ShareTarget? pendingShare;
   ShareTarget? takePendingShare() {
     final ShareTarget? t = pendingShare;

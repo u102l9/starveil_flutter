@@ -153,7 +153,7 @@ class ShareCode {
   /// 二维码内容：浏览器可打开的介绍页链接。
   static String webLink(ShareTarget t) => '$webBase?c=${encode(t)}';
 
-  /// 从任意文本（剪贴板 / 扫码结果 / intent data）里认出旗星影视分享码。
+  /// 从任意文本（粘贴的口令 / 扫码结果 / intent data）里认出旗星影视分享码。
   /// 兼容三种形态：完整深链、介绍页链接、裸口令。
   static ShareCodeHit? fromText(String text) {
     if (text.trim().isEmpty) return null;
