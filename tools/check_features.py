@@ -215,6 +215,10 @@ ck('MediaDetail(' in pp and
    r('lib/shared/media_detail.dart').count('_sectionTitle(') >= 2 and
    'lib/shared/media_detail.dart' in (ROOT / 'tools/overlay_manifest.txt').read_text(encoding='utf-8'),
    '播放器下面的详情区没加回来（信息卡 / 播放源 / 选集 / 猜你喜欢 / 评论）')
+md_src = r('lib/shared/media_detail.dart')
+ck('const TextStyle(' not in md_src.split('color: Brand')[0].split('fontSize: 13')[0][-200:] or
+   'const TextStyle(\n' not in md_src,
+   '详情区仍可能在 const TextStyle 里放非常量 Brand 颜色')
 ck('showMediaPicker' not in pp and '_openPicker' not in pp,
    '详情区不该是弹窗，必须常驻在播放页里')
 ck("_sectionTitle('播放源'" in r('lib/shared/media_detail.dart') and

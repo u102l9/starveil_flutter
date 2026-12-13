@@ -248,8 +248,8 @@ class _MediaDetailState extends State<MediaDetail> {
                   style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
               const SizedBox(height: 14),
               Text(intro.isEmpty ? '暂无剧情简介' : intro,
-                  style: const TextStyle(
-                      fontSize: 13, color: Brand.sub, height: 1.75)),
+                  style: const TextStyle(fontSize: 13, height: 1.75)
+                      .copyWith(color: Brand.sub)),
             ],
           ),
         ),
@@ -539,9 +539,8 @@ class _MediaDetailState extends State<MediaDetail> {
                                   const SizedBox(height: 5),
                                   Text((r['content'] ?? '').toString(),
                                       style: const TextStyle(
-                                          fontSize: 13,
-                                          color: Brand.text,
-                                          height: 1.6)),
+                                              fontSize: 13, height: 1.6)
+                                          .copyWith(color: Brand.text)),
                                 ],
                               ),
                             ),
