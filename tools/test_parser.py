@@ -36,6 +36,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 PARSER = ROOT / 'server' / 'qxysapi' / 'src' / 'Service' / 'Parser.php'
 ORIGIN = 'https://vod.example.com/2026/abc/index.m3u8'
 DIRECT = 'http://127.0.0.1/示例/index.m3u8'
+# 真实接口返回的直链常是无扩展名路径：code=200 且有 url 即成功，
+# 不再要求 http / m3u8 / mp4 扩展名。
+PLAIN_DIRECT = 'http://cdn.example.com/play/2026/abc'
 SEEN = []
 PASS = FAIL = 0
 
@@ -55,8 +58,15 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         SEEN.append(self.path)
         q = parse_qs(u.query)
-        if u.path == '/ok' or u.path.startswith('/placeholder/'):
+        if u.path == '/api/':
+            # 主用接口形态：...?key=xxx&url=<原始地址>，返回无扩展名直链
+            body = json.dumps({'code': 200, 'url': PLAIN_DIRECT, 'msg': '解析成功'},
+                              ensure_ascii=False).encode('utf-8')
+        elif u.path == '/ok' or u.path.startswith('/placeholder/'):
             body = json.dumps({'code': 200, 'url': DIRECT, 'msg': '解析成功'},
+                              ensure_ascii=False).encode('utf-8')
+        elif u.path == '/bad_with_url':
+            body = json.dumps({'code': 500, 'url': DIRECT, 'msg': '付费key已过期'},
                               ensure_ascii=False).encode('utf-8')
         elif u.path == '/bad':
             body = json.dumps({'code': 500, 'msg': '接口维护中'},
@@ -119,6 +129,13 @@ def static_checks():
        '客户端 parsePlay 不再下发 mode')
     ok('api.playUrl' not in rp and "m['url']" not in rp.split('String url =')[1].split('_openMedia')[0],
        '一起看房间解析失败不再回退 playUrl / 房间原始地址')
+    parser = PARSER.read_text(encoding='utf-8')
+    ok("preg_match('/[?&]url=$/i'" in parser and 'twoWays' in parser,
+       '接口模板已识别留好的 url= 位，且原样拼接优先')
+    ok('MAX_TOTAL' in parser and 'microtime(true)' in parser,
+       '服务端解析有总时长预算')
+    ok('receiveTimeout: const Duration(seconds: 60)' in ac,
+       '客户端给解析接口单独放宽超时')
     for name, src in (('详情页', dp), ('播放页', pp), ('下一集预解析', vp)):
         calls = src.split('api.parsePlay(')[1:]
         clean = bool(calls) and all('mode:' not in c.split(');')[0] for c in calls)
@@ -152,6 +169,14 @@ def main():
         ok(any('placeholder/https://vod.example.com' in p for p in SEEN),
            '{url} 占位原样替换，不做 urlencode')
 
+        # 用户主用形态：接口自带 &url= ，后面直接跟需要解析的链接
+        SEEN.clear()
+        r = resolve(base + '/api/?key=1d25f973fc6edd7805fd4&url=')
+        ok(r.get('ok') is True and r.get('url') == PLAIN_DIRECT,
+           '真实接口模板 + code=200 且 url 非空（无扩展名直链）→ 解析成功')
+        ok(any('&url=' + ORIGIN in p and p.count('url=') == 1 for p in SEEN),
+           '已留 url= 位时原样拼接，不再补成 url=&url=xxx')
+
         r = resolve(base + '/text')
         ok(r.get('ok') is True and r.get('url') == DIRECT,
            '纯文本一行直链 → 拿到直链')
@@ -159,6 +184,9 @@ def main():
         r = resolve(base + '/bad')
         ok(r.get('ok') is False and '接口维护中' in (r.get('msg') or ''),
            'code!=200 → 直接判解析失败并带接口原因')
+        r = resolve(base + '/bad_with_url')
+        ok(r.get('ok') is False and '付费key已过期' in (r.get('msg') or ''),
+           'code!=200 即使带 url 也不算解析成功')
         r = resolve(base + '/empty')
         ok(r.get('ok') is False and '空内容' in (r.get('msg') or ''),
            '空内容 → 可读的解析失败原因')

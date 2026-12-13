@@ -21,8 +21,10 @@ namespace Qxys\Api\Service;
 
 final class Parser
 {
-    private const TIMEOUT = 20;
+    private const TIMEOUT = 12;
     private const CONNECT_TIMEOUT = 8;
+    /** 所有拼法/UA 尝试的总预算：避免失败时 4×12s 把客户端超时先拖爆。 */
+    private const MAX_TOTAL = 40;
 
     /** 默认用常见浏览器 UA：解析站常拒绝 Qixing/1.0 这类非浏览器 UA。 */
     private const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
@@ -49,8 +51,13 @@ final class Parser
         $endpoints = self::endpoints($api, $url);
         $notes = [];
         $best = '';
+        $start = microtime(true);
         foreach ($endpoints as $endpoint) {
             foreach ($uas as $oneUa) {
+                if (microtime(true) - $start > self::MAX_TOTAL) {
+                    $notes[] = '总预算 ' . self::MAX_TOTAL . 's 用尽，停止尝试';
+                    break 2;
+                }
                 $http = self::httpGet($endpoint, $oneUa);
                 $notes[] = self::note($endpoint, $oneUa, $http);
                 if ($http['body'] === null) {
@@ -74,30 +81,43 @@ final class Parser
     }
 
     /**
-     * 拼解析接口请求地址：{url} 占位优先原样替换（很多解析站要求完整原地址），
-     * 无占位时自动追加 url 参数；两种编码各给一次机会，都是同一个解析接口，
-     * 不涉及「回退原始播放地址」。
+     * 拼解析接口请求地址。后台填的接口模板常见三种形态：
+     *   1. `...?key=xxx&url=`      —— 参数位已经留好，后面直接跟原始地址；
+     *   2. `...?url={url}` 或 `{url}` 占位 —— 原样替换；
+     *   3. `...?key=xxx`（没有 url 参数）—— 自动补 ?url= / &url=。
+     *
+     * 形态 1 是本项目的主用写法（例如
+     * `https://jx.fupi.top/api/?key=xxx&url=`）。以前不管是否已有 url 位
+     * 都按「含 ? 就补 &url=」处理，实际请求变成 `...&url=&url=xxx`，
+     * 解析站拿到的是空地址 → 服务器测试正常、软件里却一直解析失败。
+     *
+     * 一律**原样拼接优先**（用户口径：后面直接跟需要解析的链接），
+     * urlencode 版本只作兜底（原地址含中文 / 空格时 curl 会拒绝原样 URL）。
+     * 两种拼法都是同一个解析接口，不涉及「回退原始播放地址」。
      *
      * @return array<int,string>
      */
     private static function endpoints(string $api, string $url): array
     {
-        $out = [];
         if (strpos($api, '{url}') !== false) {
-            $out[] = str_replace('{url}', $url, $api);
-            $encoded = str_replace('{url}', rawurlencode($url), $api);
-            if ($encoded !== $out[0]) {
-                $out[] = $encoded;
-            }
-            return $out;
+            return self::twoWays(
+                str_replace('{url}', $url, $api),
+                str_replace('{url}', rawurlencode($url), $api),
+            );
+        }
+        // 接口已经把 url 参数位留好（?url= / &url= 结尾）：直接接上原始地址，
+        // 绝不再补一次参数名。
+        if (preg_match('/[?&]url=$/i', $api)) {
+            return self::twoWays($api . $url, $api . rawurlencode($url));
         }
         $join = strpos($api, '?') === false ? '?url=' : '&url=';
-        $out[] = $api . $join . rawurlencode($url);
-        $plain = $api . $join . $url;
-        if ($plain !== $out[0]) {
-            $out[] = $plain;
-        }
-        return $out;
+        return self::twoWays($api . $join . $url, $api . $join . rawurlencode($url));
+    }
+
+    /** 原样优先 + 编码兜底，去重。 @return array<int,string> */
+    private static function twoWays(string $plain, string $encoded): array
+    {
+        return $encoded !== $plain ? [$plain, $encoded] : [$plain];
     }
 
     /**
@@ -145,7 +165,13 @@ final class Parser
         return ['ok' => true, 'url' => $parsed, 'msg' => '解析成功'];
     }
 
-    /** 从常见 JSON 结构里挑出可播地址。 */
+    /**
+     * 从常见 JSON 结构里挑出直链。
+     * 判定口径按接口约定：**code=200 且 url 非空即解析成功，url 就是直链**。
+     * 不再要求 url 必须带 http 或 m3u8/mp4 扩展名——真实直链常是无扩展名
+     * 的路径（`/play/xxx`）、带鉴权参数的接口地址，旧版 looksLikeUrl 会把
+     * 它们判成「没有返回直链」而误报解析失败。
+     */
     private static function pickUrl(array $data): string
     {
         $candidates = [$data['url'] ?? null, $data['playurl'] ?? null,
@@ -154,14 +180,17 @@ final class Parser
             if (is_array($c)) {
                 $c = $c['url'] ?? $c['playurl'] ?? $c['m3u8'] ?? null;
             }
-            if (is_string($c) && self::looksLikeUrl(trim($c))) {
-                return trim($c);
+            if (is_string($c)) {
+                $v = trim($c);
+                if ($v !== '' && strlen($v) <= 2048 && strpbrk($v, "\r\n") === false) {
+                    return $v;
+                }
             }
         }
         return '';
     }
 
-    /** 可播地址：http(s) 直链 / m3u8 / mp4，或相对路径交给调用方拼。 */
+    /** 纯文本响应容错：http(s) 直链 / m3u8 / mp4，或相对路径交给调用方拼。 */
     private static function looksLikeUrl(string $v): bool
     {
         $v = trim($v);

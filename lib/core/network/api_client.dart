@@ -118,12 +118,22 @@ class QixingApi {
     required int nid,
     String source = '',
   }) =>
-      call(ApiPaths.vodParse, query: <String, dynamic>{
-        'vod_id': vodId,
-        'sid': sid,
-        'nid': nid,
-        'source': source,
-      });
+      call(
+        ApiPaths.vodParse,
+        query: <String, dynamic>{
+          'vod_id': vodId,
+          'sid': sid,
+          'nid': nid,
+          'source': source,
+        },
+        // 服务器要调第三方解析接口（含重试拼法），比普通 JSON 接口慢；
+        // 单独放宽到 60s，别让客户端 20s 默认超时抢先报「解析失败」。
+        options: Options(
+          connectTimeout: const Duration(seconds: 12),
+          receiveTimeout: const Duration(seconds: 60),
+          sendTimeout: const Duration(seconds: 12),
+        ),
+      );
   // 后端 VodController::getDetail() 读的是 vod_id；旧版只传 id，
   // 详情页会拿到 404「影片不存在」。两个键一起传，兼容新旧实现。
   Future<ApiEnvelope> vodDetail(int id) =>

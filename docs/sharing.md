@@ -13,27 +13,41 @@
   压成直链，解析接口根本没被调用——「服务器测试能拿到直链、软件还是失败」
   多数就是这里。`PlaySourceConfig::resolveSource()` 还会按 `vod_id + sid` 从
   片库 `vod_play_from` 反查真实线路 key，客户端传空 / 中文名也能命中配置。
-- 解析接口约定：`{"code":200,"url":"直链","msg":"解析成功"}`，`url` 就是直链；
-  `{url}` 占位支持原样替换，没占位自动追加 `url=`，编码/不编码各试一次。
+- 解析接口模板：主用形态是**参数位已经留好**，例如
+  `https://jx.fupi.top/api/?key=1d25f973fc6edd7805fd4&url=`，
+  后面直接跟需要解析的原始链接。也兼容 `{url}` 占位（原样替换）和
+  `...?key=xxx` 没写 url 参数（自动补 `?url=` / `&url=`）两种形态。
+  一律**原样拼接优先**，urlencode 只在原地址含中文 / 空格、curl 拒绝
+  原样 URL 时兜底。旧版不管接口是否已留 `url=` 都再补一次参数名，
+  请求变成 `...&url=&url=xxx`，解析站只拿到空地址——这是「服务器测试
+  正常、App 里一直解析失败」的直接原因。
+- 解析接口响应约定：`{"code":200,"url":"直链","msg":"解析成功"}`
+  只是示例；**判定口径是 code=200 且 url 非空即解析成功，url 就是直链**。
+  不强求以 http 开头或带 m3u8/mp4 扩展名（真实直链常是 `/play/xxx`
+  这类无扩展名路径），也不强求 msg 内容。code!=200 即使带 url 也判失败。
 - 成功：后端只把**解析出的直链**（`url` + 线路 UA）下发给客户端；
   解析接口地址、原始地址都留在后端，不暴露给客户端。
 - 失败：`Json::fail(502, '解析失败：<原因>')` 业务响应，客户端直接显示
   「解析失败」并给重试入口；**不回退原始地址**、不调 `v1.vod/playUrl`
   试直链，详情页 / 独立播放页 / 下一集预解析 / 一起看房间四处一致。
+  服务端所有拼法/UA 尝试有 40s 总预算，客户端把 `v1.vod/parse` 单独
+  放宽到 60s 接收超时，不会让客户端先超时误报失败。
   失败原因带上接口的具体回应（code!=200 的 msg、空内容、非 JSON、请求失败），
   完整请求明细（接口地址 / 请求 URL / UA / HTTP 状态 / 响应片段）写服务器
   `error_log` 的 `[qxys]` 行，排障直接看日志。
 - `mode=direct` 的线路仍按配置原样下发地址（这是线路配置，不是失败回退）。
-- `Parser::resolve` 兼容纯文本直链（整段 / 逐行）、BOM 回显、无 `code`
-  的 JSON、`code` 为字符串 / 0 / success、`url` 放在 `url` / `playurl` /
-  `m3u8` / `data.url` 等位置；只有确实拿不到直链才算解析失败。
+- `Parser::resolve` 还兼容纯文本直链（整段 / 逐行）、BOM 回显、无 `code`
+  的 JSON、`url` 放在 `url` / `playurl` / `m3u8` / `data.url` 等位置；
+  只有确实拿不到直链才算解析失败。
 - 部署提示：`server/qxysapi/` 要整体更新（含 `Service/Parser.php`、
   `Support/PlaySourceConfig.php` 与 `Controller/VodController.php`），
   旧插件没有 `v1.vod/parse` 或会让客户端 mode 覆盖配置。验证方式：在服务器
   上直接访问 `…/icciu_api.php?v1.vod/parse&vod_id=…&sid=…&nid=…&source=…`
   看是否返回 `{code:200,data:{url:直链}}`。
 - 回归：`tools/test_parser.py` 起本地假解析接口、用真实 PHP `Parser::resolve`
-  跑通标准 JSON / `{url}` 占位 / 纯文本 / 各种失败，CI 的 Android job 接入。
+  跑通 `?key=xxx&url=` 主用模板（断言不再补成 `url=&url=`）、code=200 且
+  url 为无扩展名直链即成功、code!=200 带 url 仍失败、`{url}` 占位 /
+  纯文本 / 各种失败原因，CI 的 Android job 接入。
 
 ## 二、口令 / 二维码 / 外部拉起
 

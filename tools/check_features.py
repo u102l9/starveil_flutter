@@ -225,6 +225,17 @@ cmd = r('lib/features/command_page.dart')
 scan = r('lib/features/scan_page.dart')
 ck('looksLikeUrl' in parser_php and 'pickUrl' in parser_php,
    '解析接口未兼容纯文本直链 / 多结构 JSON')
+# 主用接口模板 `...?key=xxx&url=`：参数位已留好，后面直接跟原始地址。
+# 旧版一律再补 &url=，实际请求 url=&url=xxx，解析站拿到空地址。
+ck("preg_match('/[?&]url=$/i'" in parser_php and 'twoWays' in parser_php,
+   '接口模板未识别已留好的 url= 位 / 不是原样拼接优先')
+ck('MAX_TOTAL' in parser_php and 'microtime(true)' in parser_php,
+   '服务端解析缺总时长预算（失败时会拖爆客户端超时）')
+ck('receiveTimeout: const Duration(seconds: 60)' in ac,
+   '客户端未给解析接口单独放宽超时')
+# 口径：code=200 且 url 非空即成功，url 就是直链（不强求扩展名）。
+ck("$v !== ''" in parser_php and 'strlen($v) <= 2048' in parser_php,
+   'JSON 直链判定仍强制 looksLikeUrl（会误拒无扩展名直链）')
 # 服务器解析、成功只回直链、失败直接判解析失败，任何一端都不许回退原始地址。
 ck("Json::fail(502, '解析失败：' . $result['msg'])" in vc_php and
    "'parse_error'" not in vc_php,
@@ -247,6 +258,12 @@ ck('api.playUrl' not in rp and '解析失败' in rp,
    '一起看房间解析失败仍回退 playUrl 直链')
 ck('tools/test_parser.py' in wf,
    'CI 未接入服务器解析链路真实回归')
+tp = r('tools/test_parser.py')
+ck("'/api/?key=1d25f973fc6edd7805fd4&url='" in tp and
+   "p.count('url=') == 1" in tp and 'PLAIN_DIRECT' in tp,
+   '回归未覆盖真实接口模板 / 无扩展名直链 / 不重复补 url 参数')
+ck("'/bad_with_url'" in tp,
+   '回归未覆盖 code!=200 即使带 url 也不算成功')
 ck('解析失败' in pp and 'api.playUrl' not in pp and
    'widget.url.trim()' not in pp,
    '播放页解析失败仍回退 playUrl / 原始直链')
