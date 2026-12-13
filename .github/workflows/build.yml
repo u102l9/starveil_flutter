@@ -67,7 +67,15 @@ jobs:
 
       - name: 生成标准平台骨架
         shell: bash
-        run: flutter create --platforms=android,windows --org com.qxys --project-name fs .
+        run: |
+          set +e
+          flutter create --platforms=android,windows --org com.qxys --project-name fs . 2>&1 | tee /tmp/create.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::flutter create 失败"
+            grep -v '^$' /tmp/create.log | tail -30 | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$rc"
+          fi
 
       # 日志0_1：Maven Central 对 runner 共享出口 IP 会返回 429。缓存 Gradle
       # 依赖后二次构建不再重复下载，是从根上降低限流概率的手段。
@@ -162,7 +170,15 @@ jobs:
 
       - name: 生成平台骨架
         shell: bash
-        run: flutter create --platforms=android,windows --org com.qxys --project-name fs .
+        run: |
+          set +e
+          flutter create --platforms=android,windows --org com.qxys --project-name fs . 2>&1 | tee /tmp/create.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::flutter create 失败"
+            grep -v '^$' /tmp/create.log | tail -30 | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$rc"
+          fi
 
       - name: 覆盖 Windows 应用图标
         shell: bash
