@@ -73,7 +73,7 @@ jobs:
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
             echo "::error::flutter create 失败"
-            grep -v '^$' /tmp/create.log | tail -30 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -iE 'error|fail|because|conflict|version|cannot|unable|exception|denied|not found|issue|invalid' /tmp/create.log | tail -30 | while IFS= read -r line; do echo "::error::$line"; done
             exit "$rc"
           fi
 
@@ -176,7 +176,7 @@ jobs:
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
             echo "::error::flutter create 失败"
-            grep -v '^$' /tmp/create.log | tail -30 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -iE 'error|fail|because|conflict|version|cannot|unable|exception|denied|not found|issue|invalid' /tmp/create.log | tail -30 | while IFS= read -r line; do echo "::error::$line"; done
             exit "$rc"
           fi
 
