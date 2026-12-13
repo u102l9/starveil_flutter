@@ -115,6 +115,8 @@ jobs:
           if grep -qE '^[[:space:]]*error[[:space:]]*-' /tmp/analyze.log; then
             echo "::error::Dart analyzer 发现语法错误，终止构建"
             grep -E '^[[:space:]]*error[[:space:]]*-' /tmp/analyze.log
+            # 每条 error 也写成 annotation，方便从 Checks API 直接读到具体文件与行号
+            grep -E '^[[:space:]]*error[[:space:]]*-' /tmp/analyze.log | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           fi
           echo "语法自检通过：无 error（warning / info 不阻塞）"
@@ -205,6 +207,8 @@ jobs:
           if grep -qE '^[[:space:]]*error[[:space:]]*-' /tmp/analyze.log; then
             echo "::error::Dart analyzer 发现语法错误，终止构建"
             grep -E '^[[:space:]]*error[[:space:]]*-' /tmp/analyze.log
+            # 每条 error 也写成 annotation，方便从 Checks API 直接读到具体文件与行号
+            grep -E '^[[:space:]]*error[[:space:]]*-' /tmp/analyze.log | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           fi
           echo "语法自检通过：无 error（warning / info 不阻塞）"

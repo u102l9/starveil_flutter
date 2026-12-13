@@ -16,7 +16,8 @@ class AvatarCache {
   static final AvatarCache instance = AvatarCache._();
 
   static const Duration ttl = Duration(hours: 24);
-  static const String _dirName = 'sv_cache${Platform.pathSeparator}avatar';
+  // 不能用 const：Platform.pathSeparator 不是编译期常量（dart analyze 会报 error）
+  static String get _dirName => 'sv_cache${Platform.pathSeparator}avatar';
 
   /// 稳定哈希（FNV-1a 32 位）做文件名，避免 URL 里的特殊字符进路径。
   static String _name(String url) {
