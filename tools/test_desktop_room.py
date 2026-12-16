@@ -105,8 +105,9 @@ def main():
        '播放器下面的详情区（播放源 / 选集 / 猜你喜欢）已加回来')
 
     ok('bool isWideDesktop(BuildContext context)' in resp and
-       'MediaQuery.of(context).size.width >= 900' in resp,
-       '宽屏判定：桌面端且宽度 >= 900')
+       'MediaQuery.of(context).size.width > 1000' in resp and
+       'Adaptive.isCompact' in r('lib/features/shell.dart'),
+       '宽屏判定与三档断点一致（>1000 / 600~1000 / <600）')
     ok('desktopLeftWidth' in resp and 'desktopRoomSideWidth' in resp,
        '左右布局的左侧/右侧宽度工具齐备')
 

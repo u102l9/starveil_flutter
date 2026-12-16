@@ -165,7 +165,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
         appBar: BrandTopBar(title: '一起看', showBack: true),
         body: AmbientBackdrop(child: Center(
           child: Text(s.error.isEmpty ? '房间已关闭' : s.error,
-              style: TextStyle(fontSize: 13, color: Brand.sub)),
+              style: TextStyle(fontSize: UiTokens.t12, color: Brand.sub)),
         )),
       );
     }
@@ -275,7 +275,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
     final bool allow = s.allowSeek;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: Brand.surfaceContainerHigh,
         border: Border(bottom: BorderSide(color: Brand.line)),
@@ -284,26 +284,25 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
         children: <Widget>[
           Icon(allow ? Icons.tune_rounded : Icons.lock_outline_rounded,
               size: 14, color: allow ? Brand.sub : Brand.accent),
-          const SizedBox(width: 7),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(s.seekPermissionLabel,
-                style: TextStyle(fontSize: 11.5, color: Brand.text)),
+                style: TextStyle(fontSize: UiTokens.t11, color: Brand.text)),
           ),
           if (s.isOwner)
             GestureDetector(
               onTap: () => s.setSeekPermission(!allow),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 9, vertical: 5),
+                    horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: allow ? Brand.surface : Brand.accentSoft,
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(
-                      color: allow ? Brand.line : Brand.accent),
+                  borderRadius: BorderRadius.circular(UiTokens.rXs),
+                  border: Border.all(color: Colors.transparent),
                 ),
                 child: Text(allow ? '锁定进度' : '开放进度',
                     style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: UiTokens.t11,
                         color: allow ? Brand.sub : Brand.accent)),
               ),
             ),
@@ -331,12 +330,12 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
                     const SnackBar(content: Text('邀请码已复制')));
               }
             }),
-            const SizedBox(width: 7),
+            const SizedBox(width: 8),
             _Chip(Icons.group_outlined,
                 '${s.members.length}/${s.maxMembers} 人'),
-            const SizedBox(width: 7),
+            const SizedBox(width: 8),
             _Chip(Icons.sync_rounded, _syncText),
-            const SizedBox(width: 7),
+            const SizedBox(width: 8),
             _Chip(Icons.bolt_rounded, s.modeLabel),
           ],
         ),
@@ -349,23 +348,23 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
     if (lines.isEmpty) {
       return Center(
         child: Text('还没有消息，说句话吧',
-            style: TextStyle(fontSize: 12, color: Brand.faint)),
+            style: TextStyle(fontSize: UiTokens.t12, color: Brand.faint)),
       );
     }
     return Container(
       color: Brand.bg,
       child: ListView.builder(
         controller: _scrollCtrl,
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         itemCount: lines.length,
         itemBuilder: (BuildContext _, int i) {
           final RoomNote l = lines[i];
           if (l.system) {
             return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Center(
                 child: Text(l.text,
-                    style: TextStyle(fontSize: 10.5, color: Brand.faint)),
+                    style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
               ),
             );
           }
@@ -378,16 +377,15 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
                 Flexible(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 11, vertical: 8),
+                        horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: l.mine ? Brand.accentSoft : Brand.surface,
                       borderRadius: BorderRadius.circular(UiTokens.rMd),
-                      border: Border.all(
-                          color: l.mine ? Brand.accent : Brand.line),
+                      border: Border.all(color: Colors.transparent),
                     ),
                     child: Text(l.text,
                         style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: UiTokens.t12,
                             color: l.mine ? Brand.accent : Brand.text)),
                   ),
                 ),
@@ -401,7 +399,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
 
   Widget _composer(WatchSession s) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       decoration: BoxDecoration(
         color: Brand.surfaceContainerLow,
         border: Border(top: BorderSide(color: Brand.line)),
@@ -428,15 +426,15 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
               onTap: () => _send(s),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 11),
+                    horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
                     color: Brand.accent,
-                    borderRadius: BorderRadius.circular(9)),
+                    borderRadius: BorderRadius.circular(UiTokens.rXs)),
                 child: Text('发送',
-                    style: TextStyle(fontSize: 12, color: Brand.onAccent)),
+                    style: TextStyle(fontSize: UiTokens.t12, color: Brand.onAccent)),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             GestureDetector(
               onTap: () => _more(s),
               child: Container(
@@ -445,7 +443,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
                 decoration: BoxDecoration(
                     color: Brand.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(UiTokens.rMd),
-                    border: Border.all(color: Brand.line)),
+                    border: Border.all(color: Colors.transparent)),
                 child: Icon(Icons.more_horiz_rounded,
                     size: 19, color: Brand.sub),
               ),
@@ -479,15 +477,15 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Row(children: <Widget>[
                 Text('房间 · ${s.code}',
-                    style: TextStyle(fontSize: 14, color: Brand.text)),
+                    style: TextStyle(fontSize: UiTokens.t14, color: Brand.text)),
                 const Spacer(),
                 Text(s.modeLabel,
-                    style: TextStyle(fontSize: 11, color: Brand.faint)),
+                    style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
               ]),
             ),
             const Divider(height: 1),
             Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -495,16 +493,15 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
                   for (final WatchMember m in s.members)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
+                          horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
                         color: m.owner ? Brand.accentSoft : Brand.surfaceHigh,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                            color: m.owner ? Brand.accent : Brand.line),
+                        borderRadius: BorderRadius.circular(UiTokens.rXs),
+                        border: Border.all(color: Colors.transparent),
                       ),
                       child: Text(m.owner ? '${m.name} · 房主' : m.name,
                           style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: UiTokens.t11,
                               color: m.owner ? Brand.accent : Brand.text)),
                     ),
                 ],
@@ -513,7 +510,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
             ListTile(
               leading: Icon(Icons.playlist_play_rounded, color: Brand.sub),
               title: Text('换集 / 换线路（在播放页选择）',
-                  style: TextStyle(fontSize: 12.5, color: Brand.text)),
+                  style: TextStyle(fontSize: UiTokens.t12, color: Brand.text)),
               onTap: () {
                 Navigator.of(c).pop();
                 if (_vodId > 0) {
@@ -524,7 +521,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
             ListTile(
               leading: Icon(Icons.sync_rounded, color: Brand.sub),
               title: Text('立即重新同步',
-                  style: TextStyle(fontSize: 12.5, color: Brand.text)),
+                  style: TextStyle(fontSize: UiTokens.t12, color: Brand.text)),
               onTap: () {
                 Navigator.of(c).pop();
                 s.requestSync();
@@ -540,12 +537,12 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
                         : Icons.lock_outline_rounded,
                     color: s.allowSeek ? Brand.sub : Brand.accent),
                 title: Text('成员可调整观看进度',
-                    style: TextStyle(fontSize: 12.5, color: Brand.text)),
+                    style: TextStyle(fontSize: UiTokens.t12, color: Brand.text)),
                 subtitle: Text(
                     s.allowSeek
                         ? '关闭后仅房主能拖进度条 / 快进后退'
                         : '当前仅房主可调整，成员进度会被锁定',
-                    style: TextStyle(fontSize: 10.5, color: Brand.faint)),
+                    style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
                 value: s.allowSeek,
                 activeColor: Brand.accent,
                 onChanged: (bool v) {
@@ -559,7 +556,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
                   color: Brand.danger),
               title: Text(
                   s.isOwner ? '关闭房间（立即清除全部数据）' : '离开房间',
-                  style: TextStyle(fontSize: 12.5, color: Brand.danger)),
+                  style: TextStyle(fontSize: UiTokens.t12, color: Brand.danger)),
               onTap: () {
                 Navigator.of(c).pop();
                 if (s.isOwner) {
@@ -592,7 +589,7 @@ class _WatchRoomPageState extends State<WatchRoomPage> {
             style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
         content: Text('所有成员会退出，同步锚点、成员和消息会立即删除，'
             '服务器上不保留任何记录。',
-            style: TextStyle(fontSize: 13, color: Brand.sub, height: 1.6)),
+            style: TextStyle(fontSize: UiTokens.t12, color: Brand.sub, height: 1.6)),
         actions: <Widget>[
           TextButton(
               onPressed: () => Navigator.of(c).pop(false),
@@ -620,19 +617,18 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: Brand.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(color: Brand.line),
+            borderRadius: BorderRadius.circular(UiTokens.rXs),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Icon(icon, size: 12, color: Brand.accent),
-              const SizedBox(width: 5),
+              const SizedBox(width: 8),
               Text(label,
-                  style: TextStyle(fontSize: 10.5, color: Brand.sub)),
+                  style: TextStyle(fontSize: UiTokens.t11, color: Brand.sub)),
             ],
           ),
         ),

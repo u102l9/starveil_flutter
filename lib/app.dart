@@ -20,16 +20,18 @@ import 'features/task_page.dart';
 import 'features/watch_together/watch_hub_page.dart';
 import 'features/watch_together/watch_room_page.dart';
 import 'features/splash_page.dart';
+import 'core/platform/capabilities.dart';
+import 'shared/ui/kit.dart';
 import 'theme.dart';
 
-/// 页面切换：淡入 + 极轻的位移，260ms。
-/// 不用「弹跳 / 缩放 / 旋转」这类一眼模板的动效，只做空间关系的提示。
-CustomTransitionPage<void> _transition(GoRouterState s, Widget child) =>
+/// 路由切换：只给真正有状态变化的地方 180ms ease-out 0.98 + opacity，
+/// 不做整页淡入 / 不做 scale(0) / 不加位移。
+CustomTransitionPage<void> _transition(GoRouterState st, Widget child) =>
     CustomTransitionPage<void>(
-      key: s.pageKey,
+      key: st.pageKey,
       child: child,
-      transitionDuration: Duration(milliseconds: 260),
-      reverseTransitionDuration: Duration(milliseconds: 200),
+      transitionDuration: UiTokens.normal,
+      reverseTransitionDuration: UiTokens.fast,
       transitionsBuilder: (
         BuildContext c,
         Animation<double> a,
@@ -37,21 +39,12 @@ CustomTransitionPage<void> _transition(GoRouterState s, Widget child) =>
         Widget page,
       ) {
         final Animation<double> curved =
-            CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+            CurvedAnimation(parent: a, curve: Curves.easeOut);
         return FadeTransition(
-          opacity: curved,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: Offset(0.035, 0.018),
-              end: Offset.zero,
-            ).animate(curved),
-            child: FadeTransition(
-              // 上一层页面轻微退淡，避免两页叠在一起时发灰
-              opacity: Tween<double>(begin: 1.0, end: 0.86)
-                  .animate(CurvedAnimation(
-                      parent: secondary, curve: Curves.easeOutCubic)),
-              child: page,
-            ),
+          opacity: Tween<double>(begin: 0.6, end: 1.0).animate(curved),
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.98, end: 1.0).animate(curved),
+            child: page,
           ),
         );
       },
@@ -229,16 +222,42 @@ class _QixingAppState extends State<QixingApp> with WidgetsBindingObserver {
       routerConfig: _router,
       // 桌面端没有物理返回键：Escape 一律回上一页。
       // 用 GoRouter 自己的 pop，根路由时静默忽略，不会误退出 App。
-      builder: (BuildContext c, Widget? child) => CallbackShortcuts(
-        bindings: <ShortcutActivator, VoidCallback>{
-          const SingleActivator(LogicalKeyboardKey.escape): () {
-            try {
-              if (_router.canPop()) _router.pop();
-            } catch (_) {}
+      builder: (BuildContext c, Widget? child) => ScrollConfiguration(
+        // Windows 端列表常驻可拖拽滚动条；安卓保持系统默认行为。
+        behavior: Capabilities.isDesktop
+            ? const DesktopScrollBehavior()
+            : const MaterialScrollBehavior(),
+        child: CallbackShortcuts(
+          bindings: <ShortcutActivator, VoidCallback>{
+            const SingleActivator(LogicalKeyboardKey.escape): () {
+              try {
+                if (_router.canPop()) _router.pop();
+              } catch (_) {}
+            },
           },
-        },
-        child: Focus(autofocus: true, child: child ?? const SizedBox.shrink()),
+          child: Focus(autofocus: true, child: child ?? const SizedBox.shrink()),
+        ),
       ),
     );
   }
+}
+
+/// 桌面滚动行为：常驻、可拖拽的滚动条，不额外引入第三方包。
+class DesktopScrollBehavior extends MaterialScrollBehavior {
+  const DesktopScrollBehavior();
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) =>
+      Scrollbar(
+        controller: details.controller,
+        thumbVisibility: true,
+        interactive: true,
+        thickness: 8,
+        radius: const Radius.circular(UiTokens.rXs),
+        child: child,
+      );
 }

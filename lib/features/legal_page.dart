@@ -27,7 +27,7 @@ class LegalPage extends StatelessWidget {
     return Scaffold(
       appBar: BrandTopBar(title: title, subtitle: 'LEGAL', showBack: true),
       body: AmbientBackdrop(child: ListView(
-        padding: EdgeInsets.fromLTRB(18, 20, 18, 36),
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 36),
         children: <Widget>[
           SoftCard(
             child: Column(
@@ -38,15 +38,15 @@ class LegalPage extends StatelessWidget {
                         fontSize: UiTokens.t17,
                         fontWeight: FontWeight.w500,
                         color: Brand.text)),
-                SizedBox(height: 6),
+                SizedBox(height: 8),
                 Text('最近更新：2026 年 12 月',
-                    style: TextStyle(fontSize: 11, color: Brand.faint)),
-                SizedBox(height: 18),
+                    style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
+                SizedBox(height: 24),
                 ..._paragraphs.map((String p) => Padding(
-                      padding: EdgeInsets.only(bottom: 14),
+                      padding: EdgeInsets.only(bottom: 16),
                       child: Text(p,
                           style: TextStyle(
-                              fontSize: 13, color: Brand.sub, height: 1.8)),
+                              fontSize: UiTokens.t12, color: Brand.sub, height: 1.8)),
                     )),
               ],
             ),

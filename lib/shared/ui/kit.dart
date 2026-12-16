@@ -5,40 +5,52 @@ import '../../theme.dart';
 class UiTokens {
   const UiTokens._();
 
+  /// 间距基线：4 / 8 / 12 / 16 / 24 / 32，页面左右紧凑 16、宽屏 24~32。
   static const double s1 = 4;
   static const double s2 = 8;
   static const double s3 = 12;
   static const double s4 = 16;
-  static const double s5 = 20;
+  static const double s5 = 24;
   static const double s6 = 24;
   static const double s8 = 32;
-  static const double s10 = 40;
-  static const double s12 = 48;
+  static const double s10 = 32;
+  static const double s12 = 32;
 
+  /// 圆角：海报 8、按钮 8、弹层 12。胶囊仅用于筛选选中态。
   static const double rXs = 8;
-  static const double rSm = 10;
+  static const double rSm = 8;
   static const double rMd = 12;
-  static const double rLg = 16;
-  static const double rXl = 20;
+  static const double rLg = 12;
+  static const double rXl = 12;
   static const double rPill = 999;
 
+  /// 动效：150 / 180 / 220ms，ease-out，只给真正有状态变化的地方。
   static const Duration fast = Duration(milliseconds: 150);
-  static const Duration normal = Duration(milliseconds: 240);
-  static const Duration slow = Duration(milliseconds: 380);
-  static const Curve ease = Curves.easeOutCubic;
+  static const Duration normal = Duration(milliseconds: 180);
+  static const Duration slow = Duration(milliseconds: 220);
+  static const Curve ease = Curves.easeOut;
+  static const Curve easeAlt = Curves.fastOutSlowIn;
+
+  /// 海报统一 2:3。
+  static const double posterRatio = 2 / 3;
 
   static const double contentMax = 1240;
   static const double readingMax = 720;
 
+  /// 字阶：11 / 12 / 14 / 16 / 18 / 20 / 24。
+  /// 旧名保留为别名，全部收敛到同一阶梯，页面不用改调用点。
   static const double t11 = 11;
   static const double t12 = 12;
-  static const double t13 = 13;
+  static const double t13 = 12;
   static const double t14 = 14;
-  static const double t15 = 15;
-  static const double t17 = 17;
+  static const double t15 = 14;
+  static const double t16 = 16;
+  static const double t17 = 18;
+  static const double t18 = 18;
   static const double t20 = 20;
-  static const double t26 = 26;
-  static const double t32 = 32;
+  static const double t24 = 24;
+  static const double t26 = 24;
+  static const double t32 = 24;
 }
 
 /// 主题扩展：MD3 tonal 层。
@@ -115,11 +127,11 @@ class QxGlass extends ThemeExtension<QxGlass> {
 QxGlass buildQxGlass() {
   return QxGlass(
     isDark: Brand.isDark,
-    blurSigma: 8,
+    blurSigma: 0,
     tint: Brand.surfaceContainerLow,
     tintStrong: Brand.surfaceContainer,
     border: Brand.outlineVariant,
-    hairline: Brand.outlineVariant.withOpacity(0.55),
+    hairline: Brand.outlineVariant.withOpacity(0.6),
     glow: Colors.transparent,
     glowGradient: const LinearGradient(colors: <Color>[Colors.transparent, Colors.transparent]),
     panelShadow: const <BoxShadow>[],
@@ -131,7 +143,7 @@ extension QxThemeAccess on BuildContext {
   QxGlass get qx => Theme.of(this).extension<QxGlass>() ?? buildQxGlass();
 }
 
-/// 页面底纯色。
+/// 页面底：中性纯色，无渐变 / 无发光。
 class AmbientBackdrop extends StatelessWidget {
   const AmbientBackdrop({super.key, required this.child, this.intensity = 1.0});
   final Widget child;
@@ -146,12 +158,12 @@ class AmbientBackdrop extends StatelessWidget {
       );
 }
 
-/// 实色面板。
+/// 面板（类名是历史兼容名）：纯色 + 统一圆角，无描边 / 无阴影 / 无模糊。
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
     required this.child,
-    this.radius = UiTokens.rLg,
+    this.radius = UiTokens.rMd,
     this.padding,
     this.strong = false,
     this.width,
@@ -182,7 +194,7 @@ class GlassPanel extends StatelessWidget {
   }
 }
 
-/// 筛选标签。
+/// 筛选胶囊：选中态实心（唯一强调色），未选中是同色系纯色块。
 class GlassChip extends StatelessWidget {
   const GlassChip({
     super.key,
@@ -198,25 +210,24 @@ class GlassChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color bg = selected ? Brand.secondaryContainer : Brand.surfaceContainerHigh;
-    final Color fg = selected ? Brand.onSecondaryContainer : Brand.onSurfaceVariant;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final Widget body = Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? UiTokens.s3 : UiTokens.s4,
-        vertical: compact ? 7 : 9,
+        vertical: UiTokens.s2,
       ),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(UiTokens.rSm),
+        color: selected ? scheme.primary : scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(UiTokens.rPill),
       ),
       child: Text(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          fontSize: compact ? UiTokens.t11 : UiTokens.t13,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-          color: fg,
+          fontSize: UiTokens.t12,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
         ),
       ),
     );
@@ -225,7 +236,7 @@ class GlassChip extends StatelessWidget {
   }
 }
 
-/// 主操作按钮。
+/// 主操作按钮（类名历史兼容）：纯色、8 圆角、无渐变、无阴影。
 class GradientButton extends StatelessWidget {
   const GradientButton({
     super.key,
@@ -246,29 +257,37 @@ class GradientButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool enabled = onTap != null && !busy;
-    final Color bg = subtle ? Brand.secondaryContainer : Brand.accent;
-    final Color fg = subtle ? Brand.onSecondaryContainer : Brand.onAccent;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color bg = subtle ? scheme.surfaceContainerHigh : scheme.primary;
+    final Color fg = subtle ? scheme.onSurface : scheme.onPrimary;
     return Opacity(
       opacity: enabled ? 1 : 0.55,
       child: InkWell(
         onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(UiTokens.rMd),
+        borderRadius: BorderRadius.circular(UiTokens.rXs),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: UiTokens.s5, vertical: UiTokens.s3 + 2),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(UiTokens.rMd)),
+          padding: const EdgeInsets.symmetric(horizontal: UiTokens.s5, vertical: UiTokens.s3),
+          decoration: BoxDecoration(
+              color: bg, borderRadius: BorderRadius.circular(UiTokens.rXs)),
           child: Row(
             mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               if (busy)
-                SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+                SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: fg))
               else if (icon != null) ...<Widget>[
-                Icon(icon, size: 17, color: fg),
+                Icon(icon, size: 20, color: fg),
                 const SizedBox(width: UiTokens.s2),
               ],
               Text(
                 busy ? '请稍候…' : label,
-                style: TextStyle(fontSize: UiTokens.t14, fontWeight: FontWeight.w600, color: fg),
+                style: TextStyle(
+                    fontSize: UiTokens.t14,
+                    fontWeight: FontWeight.w600,
+                    color: fg),
               ),
             ],
           ),
@@ -310,7 +329,7 @@ class SoftSkeleton extends StatelessWidget {
       );
 }
 
-/// 分组列表。
+/// 分组列表：朴素行 + 细线，不套卡片、不加彩色标题。
 class TonalGroup extends StatelessWidget {
   const TonalGroup({
     super.key,
@@ -330,23 +349,19 @@ class TonalGroup extends StatelessWidget {
           children: <Widget>[
             if (title != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(UiTokens.s2, UiTokens.s2, UiTokens.s2, UiTokens.s2),
+                padding: const EdgeInsets.fromLTRB(
+                    UiTokens.s1, UiTokens.s4, UiTokens.s1, UiTokens.s2),
                 child: Text(
                   title!,
-                  style: TextStyle(fontSize: UiTokens.t13, fontWeight: FontWeight.w700, color: Brand.accent),
+                  style: TextStyle(
+                      fontSize: UiTokens.t12,
+                      fontWeight: FontWeight.w500,
+                      color: Brand.sub),
                 ),
               ),
             for (int i = 0; i < children.length; i++) ...<Widget>[
-              if (i > 0) const SizedBox(height: 2),
-              Material(
-                color: Brand.surfaceContainerLow,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(i == 0 ? UiTokens.rLg : 4),
-                  bottom: Radius.circular(i == children.length - 1 ? UiTokens.rLg : 4),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: children[i],
-              ),
+              if (i > 0) const Hairline(),
+              children[i],
             ],
           ],
         ),

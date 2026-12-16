@@ -149,13 +149,13 @@ class _TaskPageState extends State<TaskPage> {
   }
 
   List<Widget> _guest() => <Widget>[
-        const SizedBox(height: 60),
+        const SizedBox(height: 32),
         Icon(Icons.task_alt_rounded, size: 44, color: Brand.faint),
         const SizedBox(height: 16),
         Text('登录后可签到领积分、查看每日任务',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13.5, color: Brand.sub)),
-        const SizedBox(height: 22),
+            style: TextStyle(fontSize: UiTokens.t12, color: Brand.sub)),
+        const SizedBox(height: 24),
         Center(
           child: SizedBox(
             width: 180,
@@ -172,7 +172,7 @@ class _TaskPageState extends State<TaskPage> {
 
   List<Widget> _content() => <Widget>[
         _balanceCard(),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         SectionHeader(title: '每日任务'),
         const SizedBox(height: 8),
         if (_loading)
@@ -184,24 +184,23 @@ class _TaskPageState extends State<TaskPage> {
           _ErrorCard(message: _error, onRetry: _load)
         else if (_tasks.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(30),
+            padding: const EdgeInsets.all(32),
             child: Center(
                 child: Text('今天没有可做的任务',
-                    style: TextStyle(fontSize: 12.5, color: Brand.faint))),
+                    style: TextStyle(fontSize: UiTokens.t12, color: Brand.faint))),
           )
         else
           for (final Map<String, dynamic> t in _tasks) _taskCard(t),
         const SizedBox(height: 16),
         Text('任务进度由服务端按当天数据计算；签到与分享会自动发奖，其余任务完成后点「领取」。',
-            style: TextStyle(fontSize: 11, color: Brand.faint, height: 1.6)),
+            style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint, height: 1.6)),
       ];
 
   Widget _balanceCard() => Container(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: Brand.surfaceContainerLow,
           borderRadius: BorderRadius.circular(UiTokens.rMd),
-          border: Border.all(color: Brand.line),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,11 +213,11 @@ class _TaskPageState extends State<TaskPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text('我的积分',
-                          style: TextStyle(fontSize: 12, color: Brand.sub)),
-                      const SizedBox(height: 6),
+                          style: TextStyle(fontSize: UiTokens.t12, color: Brand.sub)),
+                      const SizedBox(height: 8),
                       Text('$_points',
                           style: TextStyle(
-                              fontSize: 30,
+                              fontSize: UiTokens.t24,
                               fontWeight: FontWeight.w500,
                               color: Brand.text)),
                     ],
@@ -226,7 +225,7 @@ class _TaskPageState extends State<TaskPage> {
                 ),
                 if (_signPoints > 0 && !_signed)
                   Text('今日签到 +$_signPoints',
-                      style: TextStyle(fontSize: 11.5, color: Brand.accent)),
+                      style: TextStyle(fontSize: UiTokens.t11, color: Brand.accent)),
               ],
             ),
             const SizedBox(height: 16),
@@ -257,12 +256,11 @@ class _TaskPageState extends State<TaskPage> {
     final bool done = t['done'] == true || t['done'] == 1 || progress >= target;
     final bool claimed = t['claimed'] == true || t['claimed'] == 1;
     return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
         color: Brand.surfaceContainerLow,
         borderRadius: BorderRadius.circular(UiTokens.rMd),
-        border: Border.all(color: Brand.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,16 +269,16 @@ class _TaskPageState extends State<TaskPage> {
             children: <Widget>[
               Expanded(
                 child: Text(title,
-                    style: TextStyle(fontSize: 13.5, color: Brand.text)),
+                    style: TextStyle(fontSize: UiTokens.t12, color: Brand.text)),
               ),
               if (points > 0)
                 Text('+$points 积分',
-                    style: TextStyle(fontSize: 11.5, color: Brand.accent)),
+                    style: TextStyle(fontSize: UiTokens.t11, color: Brand.accent)),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(UiTokens.rXs),
             child: LinearProgressIndicator(
               value: (progress / target).clamp(0.0, 1.0).toDouble(),
               minHeight: 5,
@@ -288,35 +286,35 @@ class _TaskPageState extends State<TaskPage> {
               valueColor: AlwaysStoppedAnimation<Color>(Brand.accent),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             children: <Widget>[
               Text('$progress / $target',
-                  style: TextStyle(fontSize: 11, color: Brand.sub)),
+                  style: TextStyle(fontSize: UiTokens.t11, color: Brand.sub)),
               const Spacer(),
               if (claimed)
                 Text('已领取',
-                    style: TextStyle(fontSize: 11.5, color: Brand.faint))
+                    style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint))
               else if (done && key.isNotEmpty && _canManualClaim(key))
                 GestureDetector(
                   onTap: _busy ? null : () => _claim(key),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 7),
+                        horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
                         color: Brand.accent,
-                        borderRadius: BorderRadius.circular(8)),
+                        borderRadius: BorderRadius.circular(UiTokens.rXs)),
                     child: Text('领取',
                         style: TextStyle(
-                            fontSize: 11.5, color: Brand.onAccent)),
+                            fontSize: UiTokens.t11, color: Brand.onAccent)),
                   ),
                 )
               else if (done)
                 Text('已完成',
-                    style: TextStyle(fontSize: 11.5, color: Brand.accent))
+                    style: TextStyle(fontSize: UiTokens.t11, color: Brand.accent))
               else
                 Text('进行中',
-                    style: TextStyle(fontSize: 11.5, color: Brand.faint)),
+                    style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
             ],
           ),
         ],
@@ -337,18 +335,17 @@ class _ErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: Brand.surfaceContainerLow,
           borderRadius: BorderRadius.circular(UiTokens.rMd),
-          border: Border.all(color: Brand.line),
         ),
         child: Column(
           children: <Widget>[
             Text(message,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: Brand.sub, height: 1.6)),
-            const SizedBox(height: 14),
+                style: TextStyle(fontSize: UiTokens.t12, color: Brand.sub, height: 1.6)),
+            const SizedBox(height: 16),
             SoftButton(
                 label: '重新加载',
                 icon: Icons.refresh_rounded,

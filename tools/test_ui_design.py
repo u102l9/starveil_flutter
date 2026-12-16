@@ -336,8 +336,8 @@ def main():
        '负面：widgets.dart 漏 adaptive.dart import 会被拦住')
     bad3 = dict(dart)
     bad3['lib/shared/widgets.dart'] = dart['lib/shared/widgets.dart'].replace(
-        '_MiniScore(score: widget.vod.score)',
-        'ScoreBadge(score: widget.vod.score)')
+        '_PosterScore(score: vod.score, scheme: scheme)',
+        'ScoreBadge(score: vod.score, scheme: scheme)')
     ok(any(s == 'ScoreBadge' for _, s in undefined_symbols(bad3)),
        '负面：widgets.dart 引用 cinema.dart 的 ScoreBadge 会被拦住')
 
@@ -346,7 +346,7 @@ def main():
        'theme.dart 显式导入 QxGlass 类型')
     ok("import 'ui/adaptive.dart';" in w,
        'widgets.dart 显式导入 Adaptive')
-    ok('_MiniScore' in w and 'ScoreBadge(' not in w,
+    ok('_PosterScore' in w and 'ScoreBadge(' not in w,
        'widgets.dart 用内部评分角标，不再跨库引用 ScoreBadge')
     # context.qx 是 kit.dart 的扩展，用到的文件必须 import
     qx_missing = [p for p, t in dart.items()

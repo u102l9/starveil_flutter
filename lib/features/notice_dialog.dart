@@ -70,7 +70,7 @@ class NoticeDialog {
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(UiTokens.rXl)),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(22, 22, 22, 18),
+            padding: EdgeInsets.fromLTRB(24, 24, 24, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,7 +80,7 @@ class NoticeDialog {
                         fontSize: UiTokens.t20,
                         fontWeight: FontWeight.w700,
                         color: Brand.text)),
-                SizedBox(height: 14),
+                SizedBox(height: 16),
                 ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: 260),
                   child: SingleChildScrollView(
@@ -89,7 +89,7 @@ class NoticeDialog {
                             fontSize: UiTokens.t14, color: Brand.sub, height: 1.75)),
                   ),
                 ),
-                SizedBox(height: 18),
+                SizedBox(height: 24),
                 if (!force)
                   GestureDetector(
                     onTap: () => setLocal(() => mute = !mute),
@@ -110,7 +110,7 @@ class NoticeDialog {
                         SizedBox(width: 8),
                         Text('不再提示这条公告',
                             style: TextStyle(
-                                fontSize: 12.5, color: Brand.sub)),
+                                fontSize: UiTokens.t12, color: Brand.sub)),
                       ],
                     ),
                   ),

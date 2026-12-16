@@ -31,29 +31,21 @@ String friendlyError(Object? e) {
   return s.length > 70 ? '${s.substring(0, 70)}…' : s;
 }
 
-int gridColumnsFor(double width) {
-  if (width >= 1180) return 6;
-  if (width >= 900) return 5;
-  if (width >= 620) return 4;
-  return 3;
-}
+/// 列数走统一断点：紧凑 2~3、中等 4、宽 6。
+int gridColumnsFor(double width) => Adaptive.posterColumns(width);
 
-/// 海报占位。
+/// 海报占位：同色系纯色块，固定尺寸、不转圈、不加图标。
 class PosterPlaceholder extends StatelessWidget {
-  const PosterPlaceholder({super.key, this.radius = 12});
+  const PosterPlaceholder({super.key, this.radius = UiTokens.rXs});
   final double radius;
 
   @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: ColoredBox(
-        color: scheme.surfaceContainerHigh,
-        child: Icon(Icons.movie_outlined, size: 28, color: scheme.outline),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        ),
+      );
 }
 
 /// 海报图（圆角 + 缓存 + 占位）。
@@ -61,7 +53,7 @@ class PosterImage extends StatelessWidget {
   const PosterImage({
     super.key,
     required this.url,
-    this.radius = 12,
+    this.radius = UiTokens.rXs,
     this.fit = BoxFit.cover,
   });
   final String url;
@@ -83,7 +75,7 @@ class PosterImage extends StatelessWidget {
   }
 }
 
-/// 海报卡片：圆角海报 + 标题 + 副标题，标准 MD3 卡片。
+/// 海报卡片：2:3 海报在上，字在下且克制。首页 / 分类 / 榜单 / 搜索共用一套。
 class PosterCard extends StatelessWidget {
   const PosterCard({
     super.key,
@@ -106,45 +98,47 @@ class PosterCard extends StatelessWidget {
       width: width,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(UiTokens.rXs),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            // 尺寸先固定：慢网络下逐块出图不会顶动布局。
             AspectRatio(
-              aspectRatio: 0.65,
+              aspectRatio: UiTokens.posterRatio,
               child: Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
                   PosterImage(url: url),
                   if (vod.score.trim().isNotEmpty)
                     Positioned(
-                      top: 6,
-                      right: 6,
+                      top: UiTokens.s2,
+                      right: UiTokens.s2,
                       child: _PosterScore(score: vod.score, scheme: scheme),
                     ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: UiTokens.s2),
             Text(
               vod.name.isEmpty ? '未命名影片' : vod.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
+                fontSize: UiTokens.t14,
+                fontWeight: FontWeight.w500,
+                height: 1.35,
                 color: scheme.onSurface,
               ),
             ),
             if (note.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 3),
+                padding: const EdgeInsets.only(top: UiTokens.s1),
                 child: Text(
                   note,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                      fontSize: UiTokens.t12, color: scheme.onSurfaceVariant),
                 ),
               ),
           ],
@@ -160,30 +154,21 @@ class _PosterScore extends StatelessWidget {
   final ColorScheme scheme;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(Icons.star_rounded, size: 11, color: scheme.onPrimaryContainer),
-          const SizedBox(width: 3),
-          Text(
-            score,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: scheme.onPrimaryContainer,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: UiTokens.s2, vertical: UiTokens.s1),
+        decoration: BoxDecoration(
+          color: const Color(0xB30E0F12),
+          borderRadius: BorderRadius.circular(UiTokens.rXs),
+        ),
+        child: Text(
+          score,
+          maxLines: 1,
+          style: const TextStyle(
+              fontSize: UiTokens.t11,
+              fontWeight: FontWeight.w600,
+              color: Colors.white),
+        ),
+      );
 }
 
 /// 横向片单。
@@ -195,12 +180,14 @@ class PosterRail extends StatelessWidget {
     required this.onTap,
     this.cardWidth = 128,
     this.height = 210,
+    this.padding = const EdgeInsets.symmetric(horizontal: Spacing.lg),
   });
   final List<VodItem> items;
   final String origin;
   final void Function(VodItem) onTap;
   final double cardWidth;
   final double height;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -208,9 +195,9 @@ class PosterRail extends StatelessWidget {
       height: height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
+        padding: padding,
         itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: Spacing.md),
+        separatorBuilder: (_, __) => const SizedBox(width: UiTokens.s3),
         itemBuilder: (_, int i) => PosterCard(
           vod: items[i],
           origin: origin,
@@ -222,93 +209,97 @@ class PosterRail extends StatelessWidget {
   }
 }
 
-/// 分区标题。
+/// 分区标题：左对齐，右侧只有一个"更多"文字按钮，不要图标不要计数角标。
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
     required this.title,
     this.subtitle,
     this.onMore,
+    this.padding = const EdgeInsets.fromLTRB(
+        Spacing.lg, Spacing.xl, Spacing.lg, Spacing.sm),
   });
   final String title;
   final String? subtitle;
   final VoidCallback? onMore;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Spacing.lg, Spacing.xl, Spacing.lg, Spacing.sm),
+      padding: padding,
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                if (subtitle != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      subtitle!,
-                      style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                    ),
-                  ),
-              ],
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: UiTokens.t18,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
             ),
           ),
           if (onMore != null)
-            TextButton(onPressed: onMore, child: const Text('查看全部')),
+            TextButton(
+                onPressed: onMore,
+                child: Text('更多',
+                    style: TextStyle(
+                        fontSize: UiTokens.t12,
+                        color: scheme.onSurfaceVariant))),
         ],
       ),
     );
   }
 }
 
-/// 空态。
+/// 空态：具体文案，必要时给动作。
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.title,
     this.subtitle,
     this.icon = Icons.movie_filter_outlined,
+    this.onRetry,
+    this.retryLabel = '重新加载',
   });
   final String title;
   final String? subtitle;
   final IconData icon;
+  final VoidCallback? onRetry;
+  final String retryLabel;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(Spacing.xxl),
+        padding: const EdgeInsets.all(Spacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 56, color: scheme.outline),
-            const SizedBox(height: Spacing.lg),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: scheme.onSurface),
-            ),
+            Text(title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: UiTokens.t16,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface)),
             if (subtitle != null)
               Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  subtitle!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-                ),
+                padding: const EdgeInsets.only(top: UiTokens.s2),
+                child: Text(subtitle!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: UiTokens.t12,
+                        color: scheme.onSurfaceVariant)),
               ),
+            if (onRetry != null) ...<Widget>[
+              const SizedBox(height: UiTokens.s4),
+              OutlinedButton(onPressed: onRetry, child: Text(retryLabel)),
+            ],
           ],
         ),
       ),
@@ -316,7 +307,7 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// 错误态。
+/// 错误态：说人话，不弹 raw 错误码，带重试动作。
 class ErrorState extends StatelessWidget {
   const ErrorState(this.message, {super.key, this.onRetry});
   final Object? message;
@@ -327,27 +318,25 @@ class ErrorState extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(Spacing.xxl),
+        padding: const EdgeInsets.all(Spacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.wifi_off_rounded, size: 56, color: scheme.outline),
-            const SizedBox(height: Spacing.lg),
-            Text(
-              friendlyError(message),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '检查一下网络，稍后再试',
-              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-            ),
+            Text(friendlyError(message),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: UiTokens.t16,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface)),
+            const SizedBox(height: UiTokens.s2),
+            Text('检查一下网络，稍后再试',
+                style: TextStyle(
+                    fontSize: UiTokens.t12, color: scheme.onSurfaceVariant)),
             if (onRetry != null) ...<Widget>[
-              const SizedBox(height: Spacing.lg),
+              const SizedBox(height: UiTokens.s4),
               OutlinedButton.icon(
                 onPressed: onRetry,
-                icon: const Icon(Icons.refresh_rounded),
+                icon: const Icon(Icons.refresh_rounded, size: 20),
                 label: const Text('重新加载'),
               ),
             ],
@@ -358,12 +347,35 @@ class ErrorState extends StatelessWidget {
   }
 }
 
-/// 加载态。
+/// 加载态：固定尺寸纯色块占位 + 具体文案，不用转圈。
 class LoadingState extends StatelessWidget {
-  const LoadingState({super.key});
+  const LoadingState({super.key, this.label = '正在加载内容…'});
+  final String label;
+
   @override
   Widget build(BuildContext context) {
-    return const Center(child: CircularProgressIndicator());
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox(
+            width: 96,
+            height: 144,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(UiTokens.rXs),
+              ),
+            ),
+          ),
+          const SizedBox(height: UiTokens.s4),
+          Text(label,
+              style: TextStyle(
+                  fontSize: UiTokens.t12, color: scheme.onSurfaceVariant)),
+        ],
+      ),
+    );
   }
 }
 
@@ -442,7 +454,7 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-/// 海报卡片别名（兼容旧页面），桌面 hover 轻抬 + 内部评分角标。
+/// 海报卡片（兼容旧名）：与 PosterCard 同一套视觉，桌面 hover 只提明度。
 class VodCard extends StatefulWidget {
   const VodCard({
     super.key,
@@ -466,46 +478,25 @@ class _VodCardState extends State<VodCard> {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final String url = resolveImage(widget.vod.pic, widget.origin);
-    final String note = widget.vod.remarks.isNotEmpty ? widget.vod.remarks : widget.vod.year;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              AspectRatio(
-                aspectRatio: 0.65,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    PosterImage(url: url),
-                    if (widget.vod.score.trim().isNotEmpty)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: _MiniScore(score: widget.vod.score),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                widget.vod.name.isEmpty ? '未命名影片' : widget.vod.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: scheme.onSurface),
-              ),
-              if (note.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-                ),
-            ],
+          duration: UiTokens.fast,
+          curve: UiTokens.ease,
+          decoration: BoxDecoration(
+            color: _hover ? scheme.surfaceContainerHigh : Colors.transparent,
+            borderRadius: BorderRadius.circular(UiTokens.rXs),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(UiTokens.s1),
+            child: PosterCard(
+              vod: widget.vod,
+              origin: widget.origin,
+              onTap: widget.onTap,
+            ),
           ),
         ),
       ),
@@ -513,30 +504,28 @@ class _VodCardState extends State<VodCard> {
   }
 }
 
-/// 内部评分角标（不与 cinema.dart 交叉引用）。
+/// 内部评分角标：中性深色，不用彩色胶囊。
 class _MiniScore extends StatelessWidget {
   const _MiniScore({required this.score});
   final String score;
 
   @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(6)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(Icons.star_rounded, size: 11, color: scheme.onPrimaryContainer),
-          const SizedBox(width: 3),
-          Text(score, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: scheme.onPrimaryContainer)),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: UiTokens.s2, vertical: UiTokens.s1),
+        decoration: BoxDecoration(
+          color: const Color(0xB30E0F12),
+          borderRadius: BorderRadius.circular(UiTokens.rXs),
+        ),
+        child: Text(score,
+            style: const TextStyle(
+                fontSize: UiTokens.t11,
+                fontWeight: FontWeight.w600,
+                color: Colors.white)),
+      );
 }
 
-/// 海报网格。
+/// 海报网格：列数跟断点走，固定尺寸占位避免逐块出图跳动。
 class VodGrid extends StatelessWidget {
   const VodGrid({
     super.key,
@@ -544,7 +533,8 @@ class VodGrid extends StatelessWidget {
     required this.origin,
     this.onTap,
     this.shrinkWrap = true,
-    this.padding = const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+    this.padding = const EdgeInsets.symmetric(
+        horizontal: UiTokens.s4, vertical: UiTokens.s2),
   });
   final List<VodItem> items;
   final String origin;
@@ -555,7 +545,10 @@ class VodGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (BuildContext c, BoxConstraints box) {
-          final int cols = gridColumnsFor(box.maxWidth);
+          final int cols = Adaptive.posterColumns(box.maxWidth);
+          final double gap = Adaptive.gutter(box.maxWidth) >= 24
+              ? UiTokens.s4
+              : UiTokens.s3;
           return GridView.builder(
             key: const PageStorageKey<String>('vod_grid'),
             padding: padding,
@@ -564,8 +557,8 @@ class VodGrid extends StatelessWidget {
             itemCount: items.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: cols,
-              crossAxisSpacing: Adaptive.gutter(box.maxWidth),
-              mainAxisSpacing: Adaptive.gutter(box.maxWidth),
+              crossAxisSpacing: gap,
+              mainAxisSpacing: gap,
               childAspectRatio: 0.56,
             ),
             itemBuilder: (BuildContext c, int i) => PosterCard(
@@ -578,7 +571,7 @@ class VodGrid extends StatelessWidget {
       );
 }
 
-/// 信息标签。
+/// 信息标签：同色系纯色块，无描边。
 class InfoPill extends StatelessWidget {
   const InfoPill(this.text, {super.key, this.gold = false});
   final String text;
@@ -588,24 +581,26 @@ class InfoPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+          horizontal: UiTokens.s3, vertical: UiTokens.s1),
       decoration: BoxDecoration(
-        color: gold ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(8),
+        color: gold ? scheme.primary : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(UiTokens.rXs),
       ),
       child: Text(
         text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: gold ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+          fontSize: UiTokens.t11,
+          color: gold ? scheme.onPrimary : scheme.onSurfaceVariant,
         ),
       ),
     );
   }
 }
 
-/// 标签。
+/// 标签：同色系纯色块。
 class TagChip extends StatelessWidget {
   const TagChip(this.label, {super.key, this.gold = false});
   final String label;
@@ -615,42 +610,32 @@ class TagChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+          horizontal: UiTokens.s3, vertical: UiTokens.s1),
       decoration: BoxDecoration(
-        color: gold ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(8),
+        color: gold ? scheme.primary : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(UiTokens.rXs),
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: gold ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+          fontSize: UiTokens.t11,
+          color: gold ? scheme.onPrimary : scheme.onSurfaceVariant,
         ),
       ),
     );
   }
 }
 
-/// 加载态。
+/// 加载态：纯色块占位 + 具体文案，不用转圈。
 class LoadingView extends StatelessWidget {
-  const LoadingView({super.key, this.label = '正在加载…'});
+  const LoadingView({super.key, this.label = '正在加载内容…'});
   final String label;
 
   @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.2)),
-          const SizedBox(height: Spacing.lg),
-          Text(label, style: TextStyle(fontSize: 12, color: scheme.outline)),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LoadingState(label: label);
 }
 
 /// 错误态（兼容旧名）。
@@ -680,7 +665,7 @@ class BrandTopBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onBack;
 
   @override
-  Size get preferredSize => const Size.fromHeight(64);
+  Size get preferredSize => const Size.fromHeight(56);
 
   @override
   Widget build(BuildContext context) => AppBar(
@@ -704,11 +689,13 @@ class BarIcon extends StatelessWidget {
   final VoidCallback? onTap;
   final bool badge;
 
+  /// 触控目标至少 44；图标统一 24 线性风格，不配彩色底块。
   @override
   Widget build(BuildContext context) => IconButton(
-        icon: badge
-            ? Badge(child: Icon(icon))
-            : Icon(icon),
+        icon: badge ? Badge(child: Icon(icon, size: 24)) : Icon(icon, size: 24),
+        iconSize: 24,
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        padding: EdgeInsets.zero,
         onPressed: onTap,
       );
 }
@@ -833,20 +820,20 @@ class PosterBackdrop extends StatelessWidget {
         fit: StackFit.expand,
         children: <Widget>[
           if (url.isNotEmpty)
-            PosterImage(url: url, radius: 0)
+            PosterImage(url: url, radius: 0, fit: BoxFit.cover)
           else
             ColoredBox(color: scheme.surfaceContainerHigh),
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: <Color>[
-                  scheme.surface.withOpacity(darken * 0.4),
-                  scheme.surface.withOpacity(darken),
+                  const Color(0x000E0F12),
+                  Color(0xB30E0F12).withOpacity(darken),
                   scheme.surface,
                 ],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                stops: const <double>[0.0, 0.5, 1.0],
+                stops: const <double>[0.0, 0.55, 1.0],
               ),
             ),
           ),
@@ -857,7 +844,8 @@ class PosterBackdrop extends StatelessWidget {
   }
 }
 
-/// 入场动画。
+/// 兼容旧调用点：只在真正挂载时做 0.98 + opacity，180ms ease-out；
+/// 不做整页淡入、不做位移、不做交错列表动画。
 class FadeSlideIn extends StatefulWidget {
   const FadeSlideIn({super.key, required this.child, this.delay = 0, this.offset = 12});
   final Widget child;
@@ -868,19 +856,12 @@ class FadeSlideIn extends StatefulWidget {
   State<FadeSlideIn> createState() => _FadeSlideInState();
 }
 
-class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStateMixin {
+class _FadeSlideInState extends State<FadeSlideIn>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 340),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    Future<void>.delayed(Duration(milliseconds: widget.delay), () {
-      if (mounted) _c.forward();
-    });
-  }
+    duration: UiTokens.normal,
+  )..forward();
 
   @override
   void dispose() {
@@ -892,9 +873,9 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: _c,
         builder: (BuildContext c, Widget? child) => Opacity(
-          opacity: Curves.easeOutCubic.transform(_c.value),
-          child: Transform.translate(
-            offset: Offset(0, widget.offset * (1 - _c.value)),
+          opacity: 0.6 + 0.4 * Curves.easeOut.transform(_c.value),
+          child: Transform.scale(
+            scale: 0.98 + 0.02 * Curves.easeOut.transform(_c.value),
             child: child,
           ),
         ),
@@ -923,8 +904,9 @@ class _PressScaleState extends State<PressScale> {
       onTapCancel: widget.onTap == null ? null : () => setState(() => _down = false),
       onTap: widget.onTap,
       child: AnimatedScale(
-        duration: const Duration(milliseconds: 120),
-        scale: (_down && widget.onTap != null) ? 0.97 : 1.0,
+        duration: UiTokens.fast,
+        curve: UiTokens.ease,
+        scale: (_down && widget.onTap != null) ? 0.98 : 1.0,
         child: widget.child,
       ),
     );

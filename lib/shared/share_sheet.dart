@@ -14,6 +14,7 @@ import '../models/entities.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'widgets.dart';
+import 'ui/kit.dart';
 
 /// 统一分享面板：口令 / 海报 / 二维码，三页共用。
 ///
@@ -101,7 +102,7 @@ class _ShareSheetState extends State<_ShareSheet> {
           color: Brand.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -112,16 +113,16 @@ class _ShareSheetState extends State<_ShareSheet> {
                   width: 38, height: 4,
                   decoration: BoxDecoration(
                       color: Brand.line,
-                      borderRadius: BorderRadius.circular(2)),
+                      borderRadius: BorderRadius.circular(UiTokens.rXs)),
                 ),
               ),
               const SizedBox(height: 16),
               Text('分享这部好片',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600,
+                  style: TextStyle(fontSize: UiTokens.t16, fontWeight: FontWeight.w600,
                       color: Brand.text)),
               const SizedBox(height: 4),
               Text(_tipOf(t),
-                  style: TextStyle(fontSize: 12, color: Brand.faint)),
+                  style: TextStyle(fontSize: UiTokens.t12, color: Brand.faint)),
               // 播放源 / 剧集选择
               if (_groups.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 16),
@@ -138,7 +139,7 @@ class _ShareSheetState extends State<_ShareSheet> {
                         }),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: _Picker(
                         label: '剧集',
@@ -161,7 +162,7 @@ class _ShareSheetState extends State<_ShareSheet> {
                   ],
                 ),
               ],
-              const SizedBox(height: 18),
+              const SizedBox(height: 24),
               _ShareTile(Icons.key_rounded, '复制分享口令',
                   '好友复制后打开 App 自动直达', () async {
                 await ShareNavigator.copyCommand(context, t);
@@ -181,7 +182,7 @@ class _ShareSheetState extends State<_ShareSheet> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(14)),
+                        borderRadius: BorderRadius.circular(UiTokens.rXs)),
                     child: QrImageView(
                       data: ShareCode.webLink(t),
                       size: 168,
@@ -192,7 +193,7 @@ class _ShareSheetState extends State<_ShareSheet> {
                 const SizedBox(height: 8),
                 Center(
                   child: Text('扫码打开介绍页，点「进入 APP 打开」即可加入房间',
-                      style: TextStyle(fontSize: 11, color: Brand.faint)),
+                      style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
                 ),
                 if (Capabilities.isAndroid)
                   _ShareTile(Icons.qr_code_scanner_rounded, '在软件里扫码',
@@ -232,19 +233,19 @@ class _Picker extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(label, style: TextStyle(fontSize: 11, color: Brand.faint)),
-          const SizedBox(height: 5),
+          Text(label, style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
+          const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
                 color: Brand.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Brand.line)),
+                borderRadius: BorderRadius.circular(UiTokens.rXs),
+                border: Border.all(color: Colors.transparent)),
             child: DropdownButton<int>(
               value: null,
               hint: Text(value,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, color: Brand.text)),
+                  style: TextStyle(fontSize: UiTokens.t12, color: Brand.text)),
               isExpanded: true,
               underline: const SizedBox.shrink(),
               items: <DropdownMenuItem<int>>[
@@ -253,7 +254,7 @@ class _Picker extends StatelessWidget {
                       value: i,
                       child: Text(items[i],
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12.5))),
+                          style: const TextStyle(fontSize: UiTokens.t12))),
               ],
               onChanged: (int? i) {
                 if (i != null) onPick(i);
@@ -275,9 +276,9 @@ class _ShareTile extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
         contentPadding: EdgeInsets.zero,
         leading: Icon(icon, color: Brand.accent),
-        title: Text(title, style: const TextStyle(fontSize: 14)),
+        title: Text(title, style: const TextStyle(fontSize: UiTokens.t14)),
         subtitle: Text(subtitle,
-            style: TextStyle(fontSize: 11.5, color: Brand.faint)),
+            style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
         onTap: onTap,
       );
 }
@@ -387,17 +388,17 @@ class _PosterPreviewState extends State<_PosterPreview> {
     final double ratio = _boardW / _boardH;
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-            color: Brand.surface, borderRadius: BorderRadius.circular(18)),
+            color: Brand.surface, borderRadius: BorderRadius.circular(UiTokens.rMd)),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text('选择海报版式',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600,
+                  style: TextStyle(fontSize: UiTokens.t16, fontWeight: FontWeight.w600,
                       color: Brand.text)),
               const SizedBox(height: 12),
               // 预览：按画板比例缩放，RepaintBoundary 内始终是固定逻辑尺寸
@@ -432,13 +433,13 @@ class _PosterPreviewState extends State<_PosterPreview> {
                   );
                 },
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
                   for (final PosterOrientation o in PosterOrientation.values)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: ChoiceChip(
                         label: Text(o == PosterOrientation.portrait
                             ? '竖版海报'
@@ -450,7 +451,7 @@ class _PosterPreviewState extends State<_PosterPreview> {
                     ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Row(
                 children: <Widget>[
                   Expanded(
@@ -557,7 +558,7 @@ class PosterView extends StatelessWidget {
         child: QrImageView(
           data: ShareCode.webLink(target),
           size: 150,
-          padding: const EdgeInsets.all(0),
+          padding: const EdgeInsets.all(4),
           backgroundColor: Colors.white,
         ),
       );
@@ -573,7 +574,7 @@ class PosterView extends StatelessWidget {
           width: 380,
           child: Text('旗星影视',
               style: TextStyle(
-                  fontSize: 30,
+                  fontSize: UiTokens.t24,
                   fontWeight: FontWeight.w700,
                   color: _ink,
                   decoration: TextDecoration.none)),
@@ -591,16 +592,16 @@ class PosterView extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 30,
+                      fontSize: UiTokens.t24,
                       fontWeight: FontWeight.w700,
                       color: _ink,
                       decoration: TextDecoration.none)),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(_detail,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 17,
+                      fontSize: UiTokens.t16,
                       color: _subInk,
                       decoration: TextDecoration.none)),
               const SizedBox(height: 8),
@@ -608,7 +609,7 @@ class PosterView extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: UiTokens.t14,
                       height: 1.6,
                       color: _subInk,
                       decoration: TextDecoration.none)),
@@ -628,14 +629,14 @@ class PosterView extends StatelessWidget {
             children: <Widget>[
               Text('扫码直达',
                   style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: UiTokens.t24,
                       fontWeight: FontWeight.w700,
                       color: _ink,
                       decoration: TextDecoration.none)),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text('好片，随时开场\n浏览器打开介绍页 → 进入 APP',
                   style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: UiTokens.t12,
                       height: 1.7,
                       color: _subInk,
                       decoration: TextDecoration.none)),
@@ -654,7 +655,7 @@ class PosterView extends StatelessWidget {
           width: 260,
           child: Text('旗星影视',
               style: const TextStyle(
-                  fontSize: 27,
+                  fontSize: UiTokens.t24,
                   fontWeight: FontWeight.w700,
                   color: _ink,
                   decoration: TextDecoration.none)),
@@ -672,16 +673,16 @@ class PosterView extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 32,
+                      fontSize: UiTokens.t24,
                       fontWeight: FontWeight.w700,
                       color: _ink,
                       decoration: TextDecoration.none)),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Text(_detail,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 17,
+                      fontSize: UiTokens.t16,
                       height: 1.6,
                       color: _subInk,
                       decoration: TextDecoration.none)),
@@ -690,7 +691,7 @@ class PosterView extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: UiTokens.t14,
                       height: 1.6,
                       color: _subInk,
                       decoration: TextDecoration.none)),
@@ -710,14 +711,14 @@ class PosterView extends StatelessWidget {
             children: <Widget>[
               Text('扫码直达',
                   style: const TextStyle(
-                      fontSize: 23,
+                      fontSize: UiTokens.t24,
                       fontWeight: FontWeight.w700,
                       color: _ink,
                       decoration: TextDecoration.none)),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text('好片，随时开场\n浏览器打开介绍页\n→ 进入 APP 打开',
                   style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: UiTokens.t12,
                       height: 1.7,
                       color: _subInk,
                       decoration: TextDecoration.none)),

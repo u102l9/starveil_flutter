@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
+import 'ui/kit.dart';
 
 /// 播放器手势层：单击显隐控件、双击播放/暂停、**左右滑动快进/后退**。
 ///
@@ -127,10 +128,10 @@ class _PlayerSeekGestureState extends State<PlayerSeekGesture> {
                 child: IgnorePointer(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 13),
+                        horizontal: 24, vertical: 16),
                     decoration: BoxDecoration(
                       color: Colors.black.withOpacity(0.74),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(UiTokens.rXs),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -139,15 +140,15 @@ class _PlayerSeekGestureState extends State<PlayerSeekGesture> {
                           '${_target >= _base ? '» 前进' : '« 后退'} '
                           '${_fmt(Duration(milliseconds: (_target.inMilliseconds - _base.inMilliseconds).abs()))}',
                           style: const TextStyle(
-                              fontSize: 17,
+                              fontSize: UiTokens.t16,
                               fontWeight: FontWeight.w500,
                               color: Colors.white),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Text(
                           '${_fmt(_target)} / ${_fmt(_duration)}',
                           style: const TextStyle(
-                              fontSize: 12.5, color: Colors.white70),
+                              fontSize: UiTokens.t12, color: Colors.white70),
                         ),
                       ],
                     ),

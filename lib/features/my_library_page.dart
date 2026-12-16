@@ -162,7 +162,7 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
               style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
           content: Text(body,
               style: TextStyle(
-                  fontSize: 13, color: Brand.sub, height: 1.6)),
+                  fontSize: UiTokens.t12, color: Brand.sub, height: 1.6)),
           actions: <Widget>[
             TextButton(
                 onPressed: () => Navigator.of(c).pop(false),
@@ -222,9 +222,11 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
       );
     }
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      key: const PageStorageKey<String>('my_library'),
+      padding: const EdgeInsets.fromLTRB(
+          UiTokens.s4, UiTokens.s3, UiTokens.s4, UiTokens.s8),
       itemCount: _rows.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 9),
+      separatorBuilder: (_, __) => const Hairline(),
       itemBuilder: (_, int i) => _card(_rows[i], origin),
     );
   }
@@ -232,66 +234,58 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
   Widget _card(Map<String, dynamic> r, String origin) {
     final int id = _id(r);
     final String sub = _sub(r).trim();
-    return Container(
-      decoration: BoxDecoration(
-        color: Brand.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(UiTokens.rMd),
-        border: Border.all(color: Brand.line),
-      ),
-      padding: const EdgeInsets.all(10),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: UiTokens.s3),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           GestureDetector(
             onTap: id > 0 ? () => PlayerEntry.push(context, vodId: id) : null,
             child: SizedBox(
-              width: 58,
-              height: 80,
+              width: 56,
+              height: 84,
               child: PosterImage(
-                  url: resolveImage(_pic(r), origin), radius: 7),
+                  url: resolveImage(_pic(r), origin), radius: UiTokens.rXs),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: UiTokens.s3),
           Expanded(
             child: GestureDetector(
               onTap: id > 0 ? () => PlayerEntry.push(context, vodId: id) : null,
               behavior: HitTestBehavior.opaque,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Text(_name(r),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style:
-                          TextStyle(fontSize: 13.5, color: Brand.text)),
+                      style: TextStyle(
+                          fontSize: UiTokens.t14, color: Brand.text)),
                   if (sub.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 7),
+                    const SizedBox(height: UiTokens.s1),
                     Text(sub,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 11.5, color: Brand.sub, height: 1.5)),
+                            fontSize: UiTokens.t12, color: Brand.sub)),
                   ],
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          GestureDetector(
-            onTap: () => _deleteOne(r),
-            child: Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: Brand.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Brand.line),
-              ),
-              child: Icon(Icons.delete_outline_rounded,
-                  size: 17, color: Brand.sub),
+          const SizedBox(width: UiTokens.s2),
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: IconButton(
+              icon: const Icon(Icons.delete_outline_rounded, size: 20),
+              onPressed: () => _deleteOne(r),
             ),
           ),
         ],
       ),
     );
   }
+
 }

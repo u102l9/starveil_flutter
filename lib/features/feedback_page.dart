@@ -106,21 +106,21 @@ class _FeedbackPageState extends State<FeedbackPage> {
         itemBuilder: (_, int i) {
           final Map<String, dynamic> r = _rows[i];
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Row(children: <Widget>[
                   Text((r['user_nick_name'] ?? '用户').toString(),
-                      style: TextStyle(fontSize: 12, color: Brand.sub)),
+                      style: TextStyle(fontSize: UiTokens.t12, color: Brand.sub)),
                   const Spacer(),
                   Text(_time(r['created_at']),
-                      style: TextStyle(fontSize: 10.5, color: Brand.faint)),
+                      style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
                 ]),
-                const SizedBox(height: 7),
+                const SizedBox(height: 8),
                 Text((r['content'] ?? '').toString(),
                     style: TextStyle(
-                        fontSize: 13.5, color: Brand.text, height: 1.65)),
+                        fontSize: UiTokens.t12, color: Brand.text, height: 1.65)),
               ],
             ),
           );
@@ -138,7 +138,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
   }
 
   Widget _composer() => Container(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         decoration: BoxDecoration(
             color: Brand.surfaceContainerLow,
             border: Border(top: BorderSide(color: Brand.line))),
@@ -160,18 +160,18 @@ class _FeedbackPageState extends State<FeedbackPage> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               GestureDetector(
                 onTap: _sending ? null : _send,
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                   decoration: BoxDecoration(
                       color: Brand.accent,
-                      borderRadius: BorderRadius.circular(9)),
+                      borderRadius: BorderRadius.circular(UiTokens.rXs)),
                   child: Text(_sending ? '提交中' : '提交',
                       style: TextStyle(
-                          fontSize: 12.5, color: Brand.onAccent)),
+                          fontSize: UiTokens.t12, color: Brand.onAccent)),
                 ),
               ),
             ],

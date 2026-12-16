@@ -8,6 +8,7 @@ import '../models/entities.dart';
 import '../shared/widgets.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../shared/ui/adaptive.dart';
 import '../shared/ui/kit.dart';
 
 /// 一个列表页的完整配置。
@@ -416,7 +417,7 @@ class _BrowsePageState extends State<BrowsePage> {
         child: ListView(
           physics: AlwaysScrollableScrollPhysics(),
           children: <Widget>[
-            SizedBox(height: 140),
+            SizedBox(height: 32),
             EmptyState(title: '这里还空着', subtitle: '换个筛选条件，或稍后再来看看'),
           ],
         ),
@@ -443,15 +444,90 @@ class _BrowsePageState extends State<BrowsePage> {
 
   Widget _vodBody(String origin) {
     final List<VodItem> items = VodItem.parseList(_rows);
+    final double w = MediaQuery.of(context).size.width;
+    final double pad = Adaptive.gutter(w);
+    final bool isSearch = (widget.cfg.query?['wd'] ?? '').toString().trim().isNotEmpty;
+    if (isSearch) {
+      // 搜索结果：横向小海报 + 片名 + 年份/类型一行，不与首页大卡片重复。
+      return ListView.builder(
+        key: const PageStorageKey<String>('search_result'),
+        controller: _scroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(pad, UiTokens.s3, pad, UiTokens.s6),
+        itemCount: items.length + 1,
+        itemBuilder: (BuildContext c, int i) {
+          if (i == items.length) {
+            return _Footer(
+              key: ValueKey<int>(_rows.length),
+              loading: _loading,
+              hasMore: _hasMore,
+              error: _error,
+              onRetry: () => _load(reset: false),
+              onVisible: _footerVisible,
+            );
+          }
+          final VodItem v = items[i];
+          final String meta = <String>[v.year, v.typeName, v.area]
+              .where((String e) => e.trim().isNotEmpty)
+              .join('  ·  ');
+          return InkWell(
+            onTap: v.id > 0
+                ? () => PlayerEntry.push(c, vodId: v.id, title: v.name)
+                : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: UiTokens.s2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  SizedBox(
+                    width: 56,
+                    height: 84,
+                    child: PosterImage(
+                        url: resolveImage(v.pic, origin),
+                        radius: UiTokens.rXs),
+                  ),
+                  const SizedBox(width: UiTokens.s3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(v.name.isEmpty ? '未命名影片' : v.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: UiTokens.t14,
+                                color: Brand.text)),
+                        if (meta.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: UiTokens.s1),
+                            child: Text(meta,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: UiTokens.t12,
+                                    color: Brand.sub)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    }
     return GridView.builder(
+      key: const PageStorageKey<String>('browse_grid'),
       controller: _scroll,
-      physics: AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 28),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(pad, UiTokens.s3, pad, UiTokens.s8),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: gridColumnsFor(MediaQuery.of(context).size.width),
-        childAspectRatio: 0.62,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 14,
+        crossAxisCount: Adaptive.posterColumns(w),
+        childAspectRatio: 0.56,
+        crossAxisSpacing: UiTokens.s3,
+        mainAxisSpacing: UiTokens.s4,
       ),
       itemCount: items.length + 1,
       itemBuilder: (BuildContext c, int i) {
@@ -482,7 +558,7 @@ class _BrowsePageState extends State<BrowsePage> {
     return GridView.builder(
       controller: _scroll,
       physics: AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 28),
+      padding: EdgeInsets.fromLTRB(UiTokens.s4, UiTokens.s3, UiTokens.s4, UiTokens.s8),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: gridColumnsFor(MediaQuery.of(context).size.width) - 1 < 2
             ? 2
@@ -526,7 +602,7 @@ class _BrowsePageState extends State<BrowsePage> {
     return ListView.builder(
       controller: _scroll,
       physics: AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 28),
+      padding: EdgeInsets.fromLTRB(UiTokens.s4, UiTokens.s2, UiTokens.s4, UiTokens.s8),
       itemCount: _rows.length + 1,
       itemBuilder: (BuildContext c, int i) {
         if (i == _rows.length) {
@@ -549,7 +625,7 @@ class _BrowsePageState extends State<BrowsePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Padding(
-              padding: EdgeInsets.fromLTRB(2, 16, 2, 10),
+              padding: EdgeInsets.fromLTRB(4, 16, 4, 12),
               child: Row(
                 children: <Widget>[
                   Expanded(
@@ -558,7 +634,7 @@ class _BrowsePageState extends State<BrowsePage> {
                             fontSize: UiTokens.t15, color: Brand.text)),
                   ),
                   Text('${list.length} 部',
-                      style: TextStyle(fontSize: 11.5, color: Brand.faint)),
+                      style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
                 ],
               ),
             ),
@@ -590,12 +666,14 @@ class _BrowsePageState extends State<BrowsePage> {
   }
 
   Widget _rowBody() {
+    final double pad = Adaptive.gutter(MediaQuery.of(context).size.width);
     return ListView.separated(
+      key: const PageStorageKey<String>('browse_rows'),
       controller: _scroll,
-      physics: AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 28),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(pad, UiTokens.s3, pad, UiTokens.s8),
       itemCount: _rows.length + 1,
-      separatorBuilder: (_, __) => SizedBox(height: 8),
+      separatorBuilder: (_, __) => const Hairline(),
       itemBuilder: (BuildContext c, int i) {
         if (i == _rows.length) {
           return _Footer(
@@ -614,27 +692,23 @@ class _BrowsePageState extends State<BrowsePage> {
         final String sub = (m['subtitle'] ?? m['remarks'] ?? m['note'] ??
                 m['desc'] ?? m['time'] ?? '')
             .toString();
-        return Container(
-          decoration: BoxDecoration(
-            color: Brand.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(UiTokens.rMd),
-            border: Border.all(color: Brand.line),
-          ),
-          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: UiTokens.s3),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(title.isEmpty ? '第 ${i + 1} 项' : title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, color: Brand.text)),
+                  style: TextStyle(fontSize: UiTokens.t14, color: Brand.text)),
               if (sub.isNotEmpty)
                 Padding(
-                  padding: EdgeInsets.only(top: 5),
+                  padding: const EdgeInsets.only(top: UiTokens.s1),
                   child: Text(sub,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: Brand.sub)),
+                      style: TextStyle(
+                          fontSize: UiTokens.t12, color: Brand.sub)),
                 ),
             ],
           ),
@@ -660,9 +734,7 @@ class TypeItem {
   }
 }
 
-/// 逐行横滑筛选（对应参考图）：顶部是大类，下面按后端配置渲染
-/// 小分类 / 地区 / 语言 / 年份 / 排序。后端把某一行配成空数组时，
-/// 这里直接不渲染，前端就不会出现一行空选项。
+/// 筛选收敛到一个筛选行 + 底部 sheet：选中态实心小胶囊，不做彩色 chip 墙。
 class _FilterRows extends StatelessWidget {
   _FilterRows({
     required this.topTypes,
@@ -680,50 +752,112 @@ class _FilterRows extends StatelessWidget {
   final void Function(String, String) onPick;
 
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: Brand.line))),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) {
+    final double pad = Adaptive.gutter(MediaQuery.of(context).size.width);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: pad, vertical: UiTokens.s2),
+      child: SizedBox(
+        height: 40,
+        child: Row(
           children: <Widget>[
-            // 大类：全部 + 一级分类
-            SizedBox(
-              height: 48,
-              child: ListView(
+            Expanded(
+              child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(horizontal: 14),
-                children: <Widget>[
-                  _TopTab(
-                      label: '全部', selected: topId == 0,
-                      onTap: () => onTop(0, '')),
-                  for (final TypeItem t in topTypes)
-                    _TopTab(
-                        label: t.name, selected: topId == t.id,
-                        onTap: () => onTop(t.id, t.name)),
-                ],
+                itemCount: topTypes.length + 1,
+                separatorBuilder: (_, __) => const SizedBox(width: UiTokens.s2),
+                itemBuilder: (_, int i) => _TopTab(
+                  label: i == 0 ? '全部' : topTypes[i - 1].name,
+                  selected: i == 0 ? topId == 0 : topId == topTypes[i - 1].id,
+                  onTap: () => i == 0
+                      ? onTop(0, '')
+                      : onTop(topTypes[i - 1].id, topTypes[i - 1].name),
+                ),
               ),
             ),
-            // 每一行：全部 + 可选项，横向滑动
-            if (meta.classes.isNotEmpty)
-              _row('class', meta.classes),
-            if (meta.areas.isNotEmpty) _row('area', meta.areas),
-            if (meta.langs.isNotEmpty) _row('lang', meta.langs),
-            if (meta.years.isNotEmpty) _row('year', meta.years),
-            if (meta.sorts.isNotEmpty)
-              _row('by', meta.sorts.map((SortOption e) => e.label).toList(),
-                  values: meta.sorts.map((SortOption e) => e.key).toList()),
+            const SizedBox(width: UiTokens.s2),
+            TextButton(
+              onPressed: () => _openSheet(context),
+              child: const Text('筛选'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (BuildContext c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              UiTokens.s4, UiTokens.s4, UiTokens.s4, UiTokens.s6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('筛选',
+                  style: TextStyle(
+                      fontSize: UiTokens.t18,
+                      fontWeight: FontWeight.w600,
+                      color: Brand.text)),
+              const SizedBox(height: UiTokens.s4),
+              if (meta.classes.isNotEmpty) _sheetRow('类型', 'class', meta.classes),
+              if (meta.areas.isNotEmpty) _sheetRow('地区', 'area', meta.areas),
+              if (meta.langs.isNotEmpty) _sheetRow('语言', 'lang', meta.langs),
+              if (meta.years.isNotEmpty) _sheetRow('年份', 'year', meta.years),
+              if (meta.sorts.isNotEmpty)
+                _sheetRow('排序', 'by', meta.sorts.map((SortOption e) => e.label).toList(),
+                    values: meta.sorts.map((SortOption e) => e.key).toList()),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sheetRow(String title, String key, List<String> labels,
+          {List<String>? values}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: UiTokens.s4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(title,
+                style: TextStyle(
+                    fontSize: UiTokens.t12, color: Brand.sub)),
+            const SizedBox(height: UiTokens.s2),
+            Wrap(
+              spacing: UiTokens.s2,
+              runSpacing: UiTokens.s2,
+              children: <Widget>[
+                _Cell(
+                    label: '全部',
+                    selected: (filters[key] ?? '').isEmpty,
+                    onTap: () => onPick(key, '')),
+                for (int i = 0; i < labels.length; i++)
+                  _Cell(
+                    label: labels[i],
+                    selected: filters[key] ==
+                        (values != null ? values[i] : labels[i]),
+                    onTap: () =>
+                        onPick(key, values != null ? values[i] : labels[i])),
+              ],
+            ),
           ],
         ),
       );
 
   Widget _row(String key, List<String> labels, {List<String>? values}) =>
       SizedBox(
-        height: 44,
+        height: 40,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: UiTokens.s4),
           itemCount: labels.length + 1,
-          separatorBuilder: (_, __) => SizedBox(width: 6),
+          separatorBuilder: (_, __) => const SizedBox(width: UiTokens.s2),
           itemBuilder: (_, int i) {
             if (i == 0) {
               return _Cell(
@@ -751,33 +885,27 @@ class _TopTab extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          alignment: Alignment.center,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(label,
-                  style: TextStyle(
-                    fontSize: UiTokens.t15,
-                    color: selected ? Brand.accent : Brand.text,
-                  )),
-              SizedBox(height: 5),
-              AnimatedContainer(
-                duration: Duration(milliseconds: 200),
-                width: selected ? 18 : 0,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: Brand.accent,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: UiTokens.s4),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? scheme.primary : scheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(UiTokens.rPill),
         ),
-      );
+        child: Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: UiTokens.t12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? scheme.onPrimary : scheme.onSurfaceVariant)),
+      ),
+    );
+  }
 }
 
 class _Cell extends StatelessWidget {
@@ -787,23 +915,28 @@ class _Cell extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: Duration(milliseconds: 180),
-          padding: EdgeInsets.symmetric(horizontal: 14),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? Brand.accentSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Text(label,
-              maxLines: 1,
-              style: TextStyle(
-                  fontSize: 13.5,
-                  color: selected ? Brand.accent : Brand.sub)),
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: UiTokens.s4, vertical: UiTokens.s2),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? scheme.primary : scheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(UiTokens.rPill),
         ),
-      );
+        child: Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: UiTokens.t12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? scheme.onPrimary : scheme.onSurfaceVariant)),
+      ),
+    );
+  }
 }
 
 class _TypeTile extends StatelessWidget {
@@ -815,17 +948,16 @@ class _TypeTile extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 14),
+          padding: EdgeInsets.symmetric(horizontal: 16),
           alignment: Alignment.centerLeft,
           decoration: BoxDecoration(
             color: Brand.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(UiTokens.rMd),
-            border: Border.all(color: Brand.line),
+            borderRadius: BorderRadius.circular(UiTokens.rXs),
           ),
           child: Text(name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13.5, color: Brand.text)),
+              style: TextStyle(fontSize: UiTokens.t14, color: Brand.text)),
         ),
       );
 }
@@ -865,7 +997,7 @@ class _FooterState extends State<_Footer> {
   Widget build(BuildContext context) {
     if (widget.loading) {
       return Padding(
-        padding: EdgeInsets.all(18),
+        padding: EdgeInsets.all(24),
         child: Center(
             child: SizedBox(
                 width: 20,
@@ -875,40 +1007,39 @@ class _FooterState extends State<_Footer> {
     }
     if (widget.error != null) {
       return Padding(
-        padding: EdgeInsets.all(18),
+        padding: EdgeInsets.all(24),
         child: Center(
           child: GestureDetector(
             onTap: widget.onRetry,
             child: Text('加载失败，点这里重试',
-                style: TextStyle(fontSize: 12, color: Brand.accent)),
+                style: TextStyle(fontSize: UiTokens.t12, color: Brand.accent)),
           ),
         ),
       );
     }
     if (!widget.hasMore) {
       return Padding(
-        padding: EdgeInsets.all(18),
+        padding: EdgeInsets.all(24),
         child: Center(
           child: Text('已经到底了',
-              style: TextStyle(fontSize: 11.5, color: Brand.faint)),
+              style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
         ),
       );
     }
     // 显式按钮兜底：任何滚动异常下用户点一下也能继续加载
     return Padding(
-      padding: EdgeInsets.all(18),
+      padding: EdgeInsets.all(24),
       child: Center(
         child: GestureDetector(
           onTap: widget.onRetry,
           child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: Brand.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Brand.line),
+              borderRadius: BorderRadius.circular(UiTokens.rXs),
             ),
             child: Text('加载更多',
-                style: TextStyle(fontSize: 12, color: Brand.accent)),
+                style: TextStyle(fontSize: UiTokens.t12, color: Brand.accent)),
           ),
         ),
       ),

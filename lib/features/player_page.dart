@@ -392,7 +392,7 @@ class _PlayerPageState extends State<PlayerPage>
             children: <Widget>[
               Text('播放源',
                   style: TextStyle(
-                      fontSize: 16,
+                      fontSize: UiTokens.t16,
                       fontWeight: FontWeight.w600,
                       color: Brand.text)),
               const SizedBox(height: 12),
@@ -403,7 +403,7 @@ class _PlayerPageState extends State<PlayerPage>
                   for (int i = 0; i < groups.length; i++)
                     ChoiceChip(
                       label: Text('${groups[i].label} · ${groups[i].episodes.length}集',
-                          style: const TextStyle(fontSize: 12)),
+                          style: const TextStyle(fontSize: UiTokens.t12)),
                       selected: i == cur,
                       selectedColor: Brand.accent,
                       onSelected: (_) {
@@ -450,7 +450,7 @@ class _PlayerPageState extends State<PlayerPage>
             children: <Widget>[
               Text('选集 · ${g.label}',
                   style: TextStyle(
-                      fontSize: 16,
+                      fontSize: UiTokens.t16,
                       fontWeight: FontWeight.w600,
                       color: Brand.text)),
               const SizedBox(height: 12),
@@ -467,7 +467,7 @@ class _PlayerPageState extends State<PlayerPage>
                         label: Text(g.episodes[k].name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11)),
+                            style: const TextStyle(fontSize: UiTokens.t11)),
                         selected: k == ei,
                         selectedColor: Brand.accent,
                         onSelected: (_) {
@@ -586,50 +586,107 @@ class _PlayerPageState extends State<PlayerPage>
 
   @override
   Widget build(BuildContext context) {
-    // 全屏：只留画面与覆盖式控件，隐藏顶栏和下面的详情区。
-    if (_fullscreen) {
-      return Scaffold(
-        backgroundColor: Colors.black,
-        body: AmbientBackdrop(child: _playerSection()),
-      );
-    }
-    return Scaffold(
-        backgroundColor: Colors.black,
-        appBar: BrandTopBar(
-          title: _title,
-          showBack: true,
-          actions: <Widget>[
-            // 分享：口令 / 海报 / 可选线路与剧集（安卓与 exe 都支持）
-            if (widget.vodId > 0)
-              BarIcon(icon: Icons.share_outlined, onTap: _openShare),
-          ],
-        ),
-        body: AmbientBackdrop(child: isWideDesktop(context)
+    // 同一个 Scaffold 内切全屏：不把布局重建成另一个页面，播放器不重建。
+    final Widget body = _fullscreen
+        ? AmbientBackdrop(child: _hoverLayer(_playerSection()))
+        : AmbientBackdrop(child: isWideDesktop(context)
             ? LayoutBuilder(
                 builder: (BuildContext c, BoxConstraints cs) => Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Expanded(child: _playerSection()),
+                    Expanded(child: _hoverLayer(_playerSection())),
                     Container(width: 1, color: Brand.line),
                     SizedBox(
-                      width: desktopRoomSideWidth(cs.maxWidth),
+                      // 桌面宽档：右侧详情区随窗口变宽，最大化时够切左右分栏；
+                      // 缩窄时退回纵向，不重建播放器。
+                      width: (cs.maxWidth * 0.4).clamp(420.0, 620.0),
                       child: _desktopSide(),
                     ),
                   ],
                 ),
               )
-            // 窄屏：播放器在上，下面的详情 / 评论 / 播放源 / 选集常驻。
+            // 窄 / 中等：播放器在上，详情区常驻在下。
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: _playerSection(),
+                    child: _hoverLayer(_playerSection()),
                   ),
                   Expanded(child: _detailArea()),
                 ],
-              )),
-      );
+              ));
+
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        // 空格暂停 / 继续
+        const SingleActivator(LogicalKeyboardKey.space): _togglePlay,
+        // 左右方向键快进 / 后退 10 秒
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _nudge(-10),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _nudge(10),
+        // 上下方向键音量
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _nudgeVolume(10),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _nudgeVolume(-10),
+        // F 全屏
+        const SingleActivator(LogicalKeyboardKey.keyF): () =>
+            _setFullscreen(!_fullscreen),
+        // Esc：全屏先退出全屏，否则沿用现有返回逻辑
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (_fullscreen) {
+            _setFullscreen(false);
+          } else {
+            try {
+              GoRouter.of(context).pop();
+            } catch (_) {}
+          }
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          appBar: _fullscreen
+              ? null
+              : BrandTopBar(
+                  title: _title,
+                  showBack: true,
+                  actions: <Widget>[
+                    // 分享：口令 / 海报 / 可选线路与剧集（安卓与 exe 都支持）
+                    if (widget.vodId > 0)
+                      BarIcon(icon: Icons.share_outlined, onTap: _openShare),
+                  ],
+                ),
+          body: body,
+        ),
+      ),
+    );
+  }
+
+  /// 桌面鼠标悬停即出控制条；安卓不套这套手势。
+  Widget _hoverLayer(Widget child) => Capabilities.isDesktop
+      ? MouseRegion(
+          onHover: (_) {
+            if (!_controlsVisible && mounted) {
+              setState(() => _controlsVisible = true);
+              _resetHideTimer();
+            }
+          },
+          child: child,
+        )
+      : child;
+
+  void _nudge(int seconds) {
+    try {
+      final Duration p = _player.state.position;
+      _seekTo(p + Duration(seconds: seconds));
+    } catch (_) {}
+  }
+
+  void _nudgeVolume(double delta) {
+    try {
+      final double v = (_player.state.volume + delta).clamp(0.0, 100.0);
+      _player.setVolume(v);
+    } catch (_) {}
   }
 
   /// 桌面右侧就是播放器下面的详情区（宽屏时改放右侧，内容不变）。
@@ -641,7 +698,7 @@ class _PlayerPageState extends State<PlayerPage>
     if (api == null || widget.vodId <= 0) {
       return Center(
           child: Text('未连接服务器',
-              style: TextStyle(fontSize: 13, color: Brand.sub)));
+              style: TextStyle(fontSize: UiTokens.t12, color: Brand.sub)));
     }
     return MediaDetail(
       api: api,
@@ -713,7 +770,7 @@ class _ErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
         child: Padding(
-          padding: EdgeInsets.all(28),
+          padding: EdgeInsets.all(32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -723,8 +780,8 @@ class _ErrorView extends StatelessWidget {
               Text(message,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 13.5, color: Brand.sub, height: 1.6)),
-              SizedBox(height: 20),
+                      fontSize: UiTokens.t12, color: Brand.sub, height: 1.6)),
+              SizedBox(height: 24),
               SoftButton(
                   label: '重新加载',
                   icon: Icons.refresh_rounded,
@@ -816,14 +873,14 @@ class _PlayerBody extends StatelessWidget {
                 child: ListView.builder(
                   itemCount: danmaku.length.clamp(0, 8),
                   itemBuilder: (_, int i) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Text(
                       danmaku[i].text,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 13,
+                        fontSize: UiTokens.t12,
                         shadows: <Shadow>[Shadow(blurRadius: 4)],
                       ),
                     ),

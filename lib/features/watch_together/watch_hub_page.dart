@@ -112,12 +112,12 @@ class _WatchHubPageState extends State<WatchHubPage> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(msg,
-                  style: TextStyle(fontSize: 13.5, color: Brand.text)),
+                  style: TextStyle(fontSize: UiTokens.t12, color: Brand.text)),
               if (detail.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 12),
                 Text(detail,
                     style: TextStyle(
-                        fontSize: 11.5, color: Brand.sub, height: 1.6)),
+                        fontSize: UiTokens.t11, color: Brand.sub, height: 1.6)),
               ],
             ],
           ),
@@ -277,7 +277,7 @@ class _WatchHubPageState extends State<WatchHubPage> {
           ],
         ),
         body: AmbientBackdrop(child: ListView(
-          padding: const EdgeInsets.only(bottom: 30),
+          padding: const EdgeInsets.only(bottom: 32),
           children: <Widget>[
             _intro(),
             _tabSwitch(),
@@ -287,40 +287,40 @@ class _WatchHubPageState extends State<WatchHubPage> {
       );
 
   Widget _intro() => Container(
-        margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        padding: const EdgeInsets.all(14),
+        margin: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
             color: Brand.surfaceContainerLow,
             borderRadius: BorderRadius.circular(UiTokens.rMd),
-            border: Border.all(color: Brand.line)),
+            border: Border.all(color: Colors.transparent)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text('和好友同步看同一集',
-                style: TextStyle(fontSize: 14, color: Brand.text)),
-            const SizedBox(height: 7),
+                style: TextStyle(fontSize: UiTokens.t14, color: Brand.text)),
+            const SizedBox(height: 8),
             Text('房主选片与线路，最多 5 人同房间；播放进度由房间锚点自动对齐。'
                 '房主关闭房间后，房间里的所有数据立即清除，不做任何留存。',
                 style: TextStyle(
-                    fontSize: 12, color: Brand.sub, height: 1.6)),
+                    fontSize: UiTokens.t12, color: Brand.sub, height: 1.6)),
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text('房间支持文字交流与播放进度同步，最多 5 人同时在线。',
-                  style: TextStyle(fontSize: 11, color: Brand.sub)),
+                  style: TextStyle(fontSize: UiTokens.t11, color: Brand.sub)),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             GestureDetector(
               onTap: _checkBackend,
               child: Row(children: <Widget>[
                 Icon(Icons.network_check_rounded,
                     size: 15, color: Brand.accent),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     _pingResult.isEmpty
                         ? '点这里检测后端是否已部署一起看接口'
                         : _pingResult,
-                    style: TextStyle(fontSize: 11.5, color: Brand.sub),
+                    style: TextStyle(fontSize: UiTokens.t11, color: Brand.sub),
                   ),
                 ),
               ]),
@@ -330,7 +330,7 @@ class _WatchHubPageState extends State<WatchHubPage> {
       );
 
   Widget _tabSwitch() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
         child: Row(children: <Widget>[
           _tabBtn('创建房间', 0),
           const SizedBox(width: 8),
@@ -342,16 +342,15 @@ class _WatchHubPageState extends State<WatchHubPage> {
         child: GestureDetector(
           onTap: () => setState(() => _tab = i),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 11),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             alignment: Alignment.center,
             decoration: BoxDecoration(
                 color: _tab == i ? Brand.accentSoft : Brand.surface,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(
-                    color: _tab == i ? Brand.accent : Brand.line)),
+                borderRadius: BorderRadius.circular(UiTokens.rXs),
+                border: Border.all(color: Colors.transparent)),
             child: Text(label,
                 style: TextStyle(
-                    fontSize: 13,
+                    fontSize: UiTokens.t12,
                     color: _tab == i ? Brand.accent : Brand.sub)),
           ),
         ),
@@ -360,7 +359,7 @@ class _WatchHubPageState extends State<WatchHubPage> {
   List<Widget> _createBody() => <Widget>[
         _field('你的昵称', _nameCtrl, '房主'),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Row(children: <Widget>[
             Expanded(
               child: TextField(
@@ -376,42 +375,39 @@ class _WatchHubPageState extends State<WatchHubPage> {
               onTap: _searching ? null : _search,
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
                     color: Brand.accent,
-                    borderRadius: BorderRadius.circular(9)),
+                    borderRadius: BorderRadius.circular(UiTokens.rXs)),
                 child: Text(_searching ? '搜索中' : '搜索',
-                    style: TextStyle(fontSize: 12.5, color: Brand.onAccent)),
+                    style: TextStyle(fontSize: UiTokens.t12, color: Brand.onAccent)),
               ),
             ),
           ]),
         ),
         if (_error != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(_error!,
-                style: TextStyle(fontSize: 12, color: Brand.danger)),
+                style: TextStyle(fontSize: UiTokens.t12, color: Brand.danger)),
           ),
         if (_results.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Column(
               children: <Widget>[
                 for (final VodItem v in _results)
                   GestureDetector(
                     onTap: () => _pick(v),
                     child: Container(
-                      margin: const EdgeInsets.only(bottom: 7),
-                      padding: const EdgeInsets.all(10),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                           color: _picked?.id == v.id
                               ? Brand.accentSoft
                               : Brand.surface,
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(
-                              color: _picked?.id == v.id
-                                  ? Brand.accent
-                                  : Brand.line)),
+                          borderRadius: BorderRadius.circular(UiTokens.rXs),
+                          border: Border.all(color: Colors.transparent)),
                       child: Row(children: <Widget>[
                         SizedBox(
                             width: 34,
@@ -420,13 +416,13 @@ class _WatchHubPageState extends State<WatchHubPage> {
                                 url: resolveImage(
                                     v.pic, context.read<AppState>().origin),
                                 radius: 5)),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(v.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 13, color: Brand.text)),
+                                  fontSize: UiTokens.t12, color: Brand.text)),
                         ),
                       ]),
                     ),
@@ -436,13 +432,13 @@ class _WatchHubPageState extends State<WatchHubPage> {
           ),
         if (_loadingDetail)
           const Padding(
-            padding: EdgeInsets.all(20),
+            padding: EdgeInsets.all(24),
             child: Center(
                 child: CircularProgressIndicator(strokeWidth: 2)),
           ),
         if (_groups.isNotEmpty) ..._selectors(),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
           child: GoldButton(
               label: _busy ? '正在创建…' : '创建房间并生成邀请码',
               icon: Icons.group_add_rounded,
@@ -452,12 +448,12 @@ class _WatchHubPageState extends State<WatchHubPage> {
 
   List<Widget> _selectors() => <Widget>[
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: Text('播放线路',
-              style: TextStyle(fontSize: 12.5, color: Brand.sub)),
+              style: TextStyle(fontSize: UiTokens.t12, color: Brand.sub)),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: DropdownButton<int>(
             value: _gi,
             isExpanded: true,
@@ -466,7 +462,7 @@ class _WatchHubPageState extends State<WatchHubPage> {
                 DropdownMenuItem<int>(
                     value: i,
                     child: Text('${_groups[i].label} · ${_groups[i].episodes.length} 集',
-                        style: TextStyle(fontSize: 13, color: Brand.text))),
+                        style: TextStyle(fontSize: UiTokens.t12, color: Brand.text))),
             ],
             onChanged: (int? v) => setState(() {
               _gi = v ?? 0;
@@ -475,11 +471,11 @@ class _WatchHubPageState extends State<WatchHubPage> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Text('集数', style: TextStyle(fontSize: 12.5, color: Brand.sub)),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Text('集数', style: TextStyle(fontSize: UiTokens.t12, color: Brand.sub)),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: DropdownButton<int>(
             value: _ei,
             isExpanded: true,
@@ -488,7 +484,7 @@ class _WatchHubPageState extends State<WatchHubPage> {
                 DropdownMenuItem<int>(
                     value: i,
                     child: Text(_groups[_gi].episodes[i].name,
-                        style: TextStyle(fontSize: 13, color: Brand.text))),
+                        style: TextStyle(fontSize: UiTokens.t12, color: Brand.text))),
             ],
             onChanged: (int? v) => setState(() => _ei = v ?? 0),
           ),
@@ -498,19 +494,19 @@ class _WatchHubPageState extends State<WatchHubPage> {
   List<Widget> _joinBody() => <Widget>[
         _field('你的昵称', _nameCtrl, '观众'),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: TextField(
             controller: _codeCtrl,
             maxLength: 6,
             textCapitalization: TextCapitalization.characters,
             style: TextStyle(
-                fontSize: 22, letterSpacing: 6, color: Brand.text),
+                fontSize: UiTokens.t20, letterSpacing: 6, color: Brand.text),
             textAlign: TextAlign.center,
             decoration: const InputDecoration(
                 hintText: '输入 6 位邀请码', counterText: '', isDense: true),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: GoldButton(
@@ -519,18 +515,18 @@ class _WatchHubPageState extends State<WatchHubPage> {
               onTap: _busy ? null : _join),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: Text('加入后会自动同步房间正在播放的影片、线路和集数。',
-              style: TextStyle(fontSize: 11.5, color: Brand.faint)),
+              style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
         ),
       ];
 
   Widget _field(String label, TextEditingController c, String hint) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(label, style: TextStyle(fontSize: 12.5, color: Brand.sub)),
-              const SizedBox(height: 6),
+              Text(label, style: TextStyle(fontSize: UiTokens.t12, color: Brand.sub)),
+              const SizedBox(height: 8),
               TextField(
                 controller: c,
                 maxLength: 20,

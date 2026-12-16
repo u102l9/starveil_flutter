@@ -445,7 +445,7 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: Colors.black.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(UiTokens.rMd),
                   ),
                   child: const Icon(Icons.arrow_back_rounded,
                       size: 20, color: Colors.white),
@@ -526,27 +526,27 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
             if (_error.isNotEmpty)
               Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Text(_error,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                              fontSize: 12.5, color: Colors.white70)),
+                              fontSize: UiTokens.t12, color: Colors.white70)),
                       const SizedBox(height: 12),
                       GestureDetector(
                         onTap: _resolveAndOpen,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 15, vertical: 8),
+                              horizontal: 16, vertical: 8),
                           decoration: BoxDecoration(
                             color: Colors.white12,
                             borderRadius: BorderRadius.circular(UiTokens.rMd),
                           ),
                           child: const Text('重新加载',
                               style: TextStyle(
-                                  fontSize: 12, color: Colors.white)),
+                                  fontSize: UiTokens.t12, color: Colors.white)),
                         ),
                       ),
                     ],
@@ -565,14 +565,14 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
             ? (_position.inMilliseconds / totalMs).clamp(0.0, 1.0)
             : 0.0);
     return Container(
-      padding: EdgeInsets.fromLTRB(full ? 22 : 10, 4, full ? 22 : 10, 6),
+      padding: EdgeInsets.fromLTRB(full ? 24 : 12, 4, full ? 24 : 12, 8),
       color: full ? Colors.black.withOpacity(0.55) : Brand.surface,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (!_canSeek)
             Padding(
-              padding: const EdgeInsets.only(bottom: 3),
+              padding: const EdgeInsets.only(bottom: 4),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
@@ -582,7 +582,7 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
                   const SizedBox(width: 4),
                   Text('房主已锁定观看进度',
                       style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: UiTokens.t11,
                           color: full ? Colors.white54 : Brand.faint)),
                 ],
               ),
@@ -593,7 +593,7 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
                 width: 40,
                 child: Text(_fmt(_position),
                     style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: UiTokens.t11,
                         color: full ? Colors.white70 : Brand.sub)),
               ),
               Expanded(
@@ -630,7 +630,7 @@ class _RoomVideoPaneState extends State<RoomVideoPane>
                 child: Text(_fmt(_duration),
                     textAlign: TextAlign.right,
                     style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: UiTokens.t11,
                         color: full ? Colors.white70 : Brand.sub)),
               ),
             ],
@@ -667,7 +667,7 @@ class _Ctl extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Icon(
             icon,
             size: big ? 32 : 22,

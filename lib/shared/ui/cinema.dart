@@ -1,12 +1,12 @@
-import 'dart:ui' show ImageFilter;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../theme.dart';
 import '../../models/entities.dart';
 import '../widgets.dart' show resolveImage, PosterPlaceholder, PosterImage;
+import 'adaptive.dart';
 import 'kit.dart';
 
-/// 评分角标。
+/// 评分角标：中性深色小字，不给海报盖彩色块。
 class ScoreBadge extends StatelessWidget {
   const ScoreBadge({super.key, required this.score, this.small = false});
   final String score;
@@ -14,31 +14,26 @@ class ScoreBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final String s = score.trim();
-    if (s.isEmpty) return const SizedBox.shrink();
+    final String v = score.trim();
+    if (v.isEmpty) return const SizedBox.shrink();
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: small ? 6 : 8, vertical: small ? 3 : 4),
+      padding: EdgeInsets.symmetric(
+          horizontal: small ? UiTokens.s2 : UiTokens.s3,
+          vertical: UiTokens.s1),
       decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(8),
+        color: const Color(0xB30E0F12),
+        borderRadius: BorderRadius.circular(UiTokens.rXs),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(Icons.star_rounded, size: small ? 10 : 12, color: scheme.onPrimaryContainer),
-          const SizedBox(width: 3),
-          Text(
-            s,
-            style: TextStyle(fontSize: small ? 11 : 12, fontWeight: FontWeight.w700, color: scheme.onPrimaryContainer),
-          ),
-        ],
-      ),
+      child: Text(v,
+          style: TextStyle(
+              fontSize: small ? UiTokens.t11 : UiTokens.t12,
+              fontWeight: FontWeight.w600,
+              color: Colors.white)),
     );
   }
 }
 
-/// 影视海报卡：海报在上、文字在下，桌面 hover 轻抬。
+/// 影视海报卡：2:3 海报在上、克制的文字在下，桌面 hover 只做明度反馈。
 class CinemaPosterCard extends StatefulWidget {
   const CinemaPosterCard({
     super.key,
@@ -67,62 +62,60 @@ class _CinemaPosterCardState extends State<CinemaPosterCard> {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final String url = resolveImage(widget.vod.pic, widget.origin);
-    final String bottom = widget.note ?? (widget.vod.remarks.isNotEmpty ? widget.vod.remarks : widget.vod.year);
-    final Widget face = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        AspectRatio(
-          aspectRatio: 0.65,
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              PosterImage(url: url, radius: 0),
-              if (widget.showScore)
-                Positioned(top: 6, right: 6, child: ScoreBadge(score: widget.vod.score, small: true)),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                widget.vod.name.isEmpty ? '未命名影片' : widget.vod.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: scheme.onSurface),
-              ),
-              if (bottom.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(
-                    bottom,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-
+    final String bottom = widget.note ??
+        (widget.vod.remarks.isNotEmpty ? widget.vod.remarks : widget.vod.year);
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedScale(
-          scale: _hover ? 1.02 : 1.0,
-          duration: const Duration(milliseconds: 150),
-          child: Card(
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: SizedBox(width: widget.width, child: face),
+          scale: _hover ? 0.99 : 1.0,
+          duration: UiTokens.fast,
+          curve: UiTokens.ease,
+          child: SizedBox(
+            width: widget.width,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                AspectRatio(
+                  aspectRatio: UiTokens.posterRatio,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      PosterImage(url: url),
+                      if (widget.showScore)
+                        Positioned(
+                            top: UiTokens.s2,
+                            right: UiTokens.s2,
+                            child: ScoreBadge(
+                                score: widget.vod.score, small: true)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: UiTokens.s2),
+                Text(
+                  widget.vod.name.isEmpty ? '未命名影片' : widget.vod.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: UiTokens.t14,
+                      fontWeight: FontWeight.w500,
+                      color: scheme.onSurface),
+                ),
+                if (bottom.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: UiTokens.s1),
+                    child: Text(bottom,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: UiTokens.t11,
+                            color: scheme.onSurfaceVariant)),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -130,109 +123,108 @@ class _CinemaPosterCardState extends State<CinemaPosterCard> {
   }
 }
 
-/// 首页主推：海报模糊铺底 + 清晰海报 + 标题 + 播放按钮。
+/// 首页沉浸式主推位：大 backdrop 铺满 + 渐变遮罩 + 片名 + 两个按钮。
+/// 不做模糊玻璃、不做彩色标签云；图片是主角，文字退后。
 class HeroBanner extends StatelessWidget {
   const HeroBanner({
     super.key,
     required this.vod,
     required this.origin,
     this.onTap,
-    this.height = 200,
+    this.onSecondary,
+    this.height = 380,
   });
   final VodItem vod;
   final String origin;
   final VoidCallback? onTap;
+  final VoidCallback? onSecondary;
   final double height;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final String url = resolveImage(vod.pic, origin);
+    final double pad = Adaptive.gutter(MediaQuery.of(context).size.width);
     final List<String> meta = <String>[
       if (vod.year.isNotEmpty) vod.year,
       if (vod.typeName.isNotEmpty) vod.typeName,
       if (vod.area.isNotEmpty) vod.area,
     ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: SizedBox(
-          height: height,
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              if (url.isNotEmpty)
-                ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28, tileMode: TileMode.decal),
-                  child: Transform.scale(
-                    scale: 1.3,
-                    child: PosterImage(url: url, radius: 0),
-                  ),
-                )
-              else
-                ColoredBox(color: scheme.surfaceContainerHigh),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: <Color>[
-                      scheme.surface.withOpacity(0.1),
-                      scheme.surface.withOpacity(0.7),
-                      scheme.surface,
-                    ],
-                    stops: const <double>[0.0, 0.6, 1.0],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
-                ),
+    return SizedBox(
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          if (url.isNotEmpty)
+            PosterImage(url: url, radius: 0, fit: BoxFit.cover)
+          else
+            ColoredBox(color: scheme.surfaceContainerHigh),
+          // 横向压暗左侧 + 底部渐隐到页面底色，保证片名可读。
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: <Color>[
+                  Color(0x660E0F12),
+                  Color(0xB30E0F12),
+                  Color(0xF20E0F12),
+                ],
+                stops: <double>[0.0, 0.45, 1.0],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
               ),
-              Padding(
-                padding: const EdgeInsets.all(Spacing.lg),
-                child: Row(
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad, UiTokens.s8, pad, UiTokens.s6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                Text(
+                  vod.name.isEmpty ? '未命名影片' : vod.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: UiTokens.t24,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
+                      color: Colors.white),
+                ),
+                if (meta.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: UiTokens.s2),
+                    child: Text(
+                      meta.join('  ·  '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: UiTokens.t12, color: Colors.white70),
+                    ),
+                  ),
+                const SizedBox(height: UiTokens.s4),
+                Wrap(
+                  spacing: UiTokens.s3,
                   children: <Widget>[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: AspectRatio(aspectRatio: 0.65, child: PosterImage(url: url)),
+                    FilledButton.icon(
+                      onPressed: onTap,
+                      icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                      label: const Text('立即播放'),
                     ),
-                    const SizedBox(width: Spacing.lg),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Text('今日推荐', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.primary)),
-                          const SizedBox(height: 8),
-                          Text(
-                            vod.name.isEmpty ? '未命名影片' : vod.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.2, color: scheme.onSurface),
-                          ),
-                          if (meta.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                meta.join('  ·  '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-                              ),
-                            ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: onTap,
-                            icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                            label: const Text('立即播放'),
-                          ),
-                        ],
+                    if (onSecondary != null)
+                      OutlinedButton(
+                        onPressed: onSecondary,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white54),
+                        ),
+                        child: const Text('更多片单'),
                       ),
-                    ),
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -260,23 +252,34 @@ class EmptyStateView extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: compact ? 40 : 56, color: scheme.outline),
-          const SizedBox(height: 16),
-          Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: compact ? 14 : 16, fontWeight: FontWeight.w600, color: scheme.onSurface)),
-          if (hint != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(hint!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
-            ),
-          if (actionLabel != null && onAction != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
-            ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(UiTokens.s5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: compact ? UiTokens.t14 : UiTokens.t16,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface)),
+            if (hint != null)
+              Padding(
+                padding: const EdgeInsets.only(top: UiTokens.s2),
+                child: Text(hint!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: UiTokens.t12,
+                        color: scheme.onSurfaceVariant)),
+              ),
+            if (actionLabel != null && onAction != null)
+              Padding(
+                padding: const EdgeInsets.only(top: UiTokens.s4),
+                child: OutlinedButton(
+                    onPressed: onAction, child: Text(actionLabel!)),
+              ),
+          ],
+        ),
       ),
     );
   }

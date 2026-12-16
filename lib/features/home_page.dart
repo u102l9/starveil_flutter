@@ -10,6 +10,7 @@ import '../core/network/api_response.dart';
 import '../models/entities.dart';
 import '../shared/widgets.dart';
 import '../shared/ui/cinema.dart';
+import '../shared/ui/adaptive.dart';
 import '../shared/ui/kit.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -186,12 +187,12 @@ class _HomeBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext c, BoxConstraints box) {
-        final bool wide = box.maxWidth >= 760;
+        final double w = box.maxWidth;
+        final bool compact = Adaptive.isCompact(w);
+        final double pad = Adaptive.gutter(w);
 
         final Map<String, List<VodItem>> sections = <String, List<VodItem>>{};
-        for (final String key in const <String>[
-          'banner', 'category', 'featured', 'hot', 'guess', 'rank', 'library'
-        ]) {
+        for (final String key in _homeKeys) {
           final ApiEnvelope? env = data[key];
           if (env == null) continue;
           final List<VodItem> items = _itemsOf(key, env.payload);
@@ -204,24 +205,30 @@ class _HomeBody extends StatelessWidget {
 
         final VodItem heroVod = sections['banner']?.first ?? sections.values.first.first;
         final List<Widget> blocks = <Widget>[
-          const SizedBox(height: Spacing.lg),
+          // 主推位铺满宽度，沉浸式；干净的主推图之后直接接片单。
           HeroBanner(
             vod: heroVod,
             origin: origin,
+            height: compact ? 340 : (Adaptive.isWide(w) ? 440 : 380),
             onTap: () {
               if (heroVod.id > 0) {
                 PlayerEntry.push(c, vodId: heroVod.id, title: heroVod.name);
               }
             },
+            onSecondary: () => c.push('/generic',
+                extra: GenericConfig(
+                    title: '全部影片',
+                    path: ApiPaths.vodList,
+                    showFilters: true)),
           ),
-          const SizedBox(height: Spacing.sm),
+          const SizedBox(height: UiTokens.s4),
         ];
 
         for (final String key in sections.keys) {
           final List<VodItem> items = sections[key]!;
           blocks.add(SectionHeader(
             title: _labels[key] ?? key,
-            subtitle: '${items.length} 部',
+            padding: EdgeInsets.fromLTRB(pad, UiTokens.s5, pad, UiTokens.s2),
             onMore: () => c.push('/generic',
                 extra: GenericConfig(
                     title: _labels[key] ?? key,
@@ -231,8 +238,9 @@ class _HomeBody extends StatelessWidget {
           blocks.add(PosterRail(
             items: items,
             origin: origin,
-            cardWidth: wide ? 150 : 124,
-            height: wide ? 250 : 220,
+            cardWidth: compact ? 116 : (Adaptive.isWide(w) ? 152 : 136),
+            height: compact ? 216 : (Adaptive.isWide(w) ? 268 : 240),
+            padding: EdgeInsets.symmetric(horizontal: pad),
             onTap: (VodItem v) {
               if (v.id > 0) {
                 PlayerEntry.push(c, vodId: v.id, title: v.name);
@@ -240,10 +248,9 @@ class _HomeBody extends StatelessWidget {
             },
           ));
         }
-
         return ListView(
           key: const PageStorageKey<String>('home_feed'),
-          padding: const EdgeInsets.only(bottom: Spacing.xxl),
+          padding: EdgeInsets.only(bottom: UiTokens.s8),
           children: blocks,
         );
       },

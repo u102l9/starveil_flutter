@@ -12,31 +12,31 @@ import 'kit.dart';
 class Adaptive {
   const Adaptive._();
 
-  /// 断点只描述"有多少空间"，不描述"是什么设备"。
+  /// 三档断点：紧凑 <600、中等 600~1000、宽 >1000。
+  /// 只描述"有多少空间"，不描述"是什么设备"。
   static const double compact = 600;
-  static const double medium = 900;
-  static const double expanded = 1200;
+  static const double expanded = 1000;
 
   static bool isCompact(double w) => w < compact;
-  static bool isMedium(double w) => w >= compact && w < medium;
-  static bool isExpanded(double w) => w >= expanded;
+  static bool isMedium(double w) => w >= compact && w <= expanded;
+  static bool isWide(double w) => w > expanded;
+  static bool isExpanded(double w) => isWide(w);
 
-  /// 列表列数：与 shared/widgets.dart 的 gridColumnsFor 保持同方向，
-  /// 但补了超宽屏与折叠屏窄窗口两档。
-  static int columns(double w, {double itemMin = 132}) {
-    if (w >= 1600) return 7;
-    if (w >= 1180) return 6;
-    if (w >= 900) return 5;
-    if (w >= 620) return 4;
-    if (w >= 420) return 3;
-    return 2;
+  /// 海报列数：紧凑 2~3、中等 4、宽 6，与页面左右边距同一套基线。
+  static int posterColumns(double w) {
+    if (w > expanded) return 6;
+    if (w >= compact) return 4;
+    return w >= 420 ? 3 : 2;
   }
 
+  /// 兼容旧调用点：统一收到 posterColumns。
+  static int columns(double w, {double itemMin = 132}) => posterColumns(w);
+
+  /// 页面左右边距：紧凑 / 中等 16，宽 24，超宽 32。
   static double gutter(double w) {
-    if (w >= expanded) return UiTokens.s8;
-    if (w >= medium) return UiTokens.s6;
-    if (w >= compact) return UiTokens.s4;
-    return UiTokens.s3;
+    if (w >= 1600) return UiTokens.s8;
+    if (w > expanded) return UiTokens.s5;
+    return UiTokens.s4;
   }
 
   /// 大屏内容最大宽度：正文阅读区比卡片区更窄。

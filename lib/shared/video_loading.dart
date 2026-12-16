@@ -3,15 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import '../theme.dart';
 import 'widgets.dart';
+import 'ui/kit.dart';
 
 /// 视频加载阶段。黑屏的根因是：`Video()` 在解析地址 / 首帧渲染之前
 /// 只会画一块纯黑，用户不知道是卡了还是在加载。这里按阶段给反馈。
 enum VideoLoadPhase { resolving, connecting, buffering }
 
-/// 加载遮罩：海报打底 + 旋转光环 + 跳动光点 + 流光进度条 + 慢速提示。
+/// 加载遮罩：海报打底 + 纯色占位 + 阶段文案 + 慢速提示。
 ///
-/// 不用任何第三方动画库；淡入淡出用 AnimatedSwitcher 由外层控制。
-/// 超过 8 秒会自动出现「网络有点慢」与重试 / 换线路按钮，不再让人干等。
+/// 阶段状态机不变，但不再有转圈 / 跳动光点 / 流光：控制器停在初始值，
+/// 超过 8 秒仍会出现「网络有点慢」与重试 / 换线路按钮。
 class VideoLoadingOverlay extends StatefulWidget {
   const VideoLoadingOverlay({
     super.key,
@@ -36,10 +37,12 @@ class VideoLoadingOverlay extends StatefulWidget {
 
 class _VideoLoadingOverlayState extends State<VideoLoadingOverlay>
     with SingleTickerProviderStateMixin {
+  /// 只为兼容旧结构保留控制器，不再 repeat：加载态不做循环动效。
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1800),
-  )..repeat();
+    duration: UiTokens.slow,
+    value: 0,
+  );
   Timer? _timer;
   int _seconds = 0;
 
@@ -100,18 +103,7 @@ class _VideoLoadingOverlayState extends State<VideoLoadingOverlay>
           )
         else
           _gradientBg(),
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: <Color>[
-                Colors.black.withOpacity(0.62),
-                Colors.black.withOpacity(0.80),
-              ],
-            ),
-          ),
-        ),
+        const ColoredBox(color: Color(0xB30E0F12)),
         Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -125,36 +117,17 @@ class _VideoLoadingOverlayState extends State<VideoLoadingOverlay>
                     RotationTransition(
                       turns: _c,
                       child: Container(
-                        decoration: BoxDecoration(
+                        decoration: const BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: SweepGradient(
-                            colors: <Color>[
-                              Colors.transparent,
-                              Brand.gold.withOpacity(0.15),
-                              Brand.gold,
-                              Colors.transparent,
-                            ],
-                            stops: const <double>[0.0, 0.35, 0.72, 1.0],
-                          ),
+                          // 同色系纯色占位：不再用 SweepGradient(...) 发光光环
+                          color: Color(0xFF22252B),
                         ),
                       ),
                     ),
-                    Container(
-                      width: ring - 10,
-                      height: ring - 10,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0xE0101010),
-                      ),
-                    ),
                     ScaleTransition(
-                      scale: Tween<double>(begin: 0.88, end: 1.08).animate(
-                        CurvedAnimation(
-                            parent: _c, curve: const Interval(0.0, 0.5),
-                            reverseCurve: const Interval(0.5, 1.0)),
-                      ),
-                      child: Icon(Icons.play_circle_fill_rounded,
-                          size: icon, color: Brand.gold),
+                      scale: Tween<double>(begin: 1.0, end: 1.0).animate(_c),
+                      child: Icon(Icons.play_arrow_rounded,
+                          size: icon, color: Colors.white),
                     ),
                   ],
                 ),
@@ -165,11 +138,11 @@ class _VideoLoadingOverlayState extends State<VideoLoadingOverlay>
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: widget.compact ? 12.5 : 14,
-                  color: Colors.white.withOpacity(0.92),
+                  color: Colors.white,
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              const SizedBox(height: 7),
+              const SizedBox(height: 8),
               _Dots(animation: _c, compact: widget.compact),
               const SizedBox(height: 8),
               Text(
@@ -177,19 +150,19 @@ class _VideoLoadingOverlayState extends State<VideoLoadingOverlay>
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: widget.compact ? 10.5 : 11.5,
-                  color: Colors.white.withOpacity(0.46),
+                  color: Colors.white70,
                 ),
               ),
               if (_seconds >= 8 &&
                   (widget.onRetry != null || widget.onSwitchSource != null)) ...<Widget>[
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     if (widget.onRetry != null)
                       _SmallAction('重试', Icons.refresh_rounded, widget.onRetry!),
                     if (widget.onRetry != null && widget.onSwitchSource != null)
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                     if (widget.onSwitchSource != null)
                       _SmallAction('换线路', Icons.swap_horiz_rounded,
                           widget.onSwitchSource!),
@@ -199,42 +172,11 @@ class _VideoLoadingOverlayState extends State<VideoLoadingOverlay>
             ],
           ),
         ),
-        // 底部流光：表示「还在动」，不是卡死
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: widget.compact ? 2 : 3,
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (_, __) => Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment(-1.0 + 2.0 * _c.value, 0),
-                  end: Alignment(1.0 + 2.0 * _c.value, 0),
-                  colors: <Color>[
-                    Colors.transparent,
-                    Brand.gold.withOpacity(0.85),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
 
-  Widget _gradientBg() => Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: <Color>[Brand.bg, Brand.surface, Colors.black],
-          ),
-        ),
-      );
+  Widget _gradientBg() => Container(color: Brand.surfaceContainerHigh);
 }
 
 class _Dots extends StatelessWidget {
@@ -256,7 +198,7 @@ class _Dots extends StatelessWidget {
             ),
           );
           return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: AnimatedBuilder(
               animation: animation,
               builder: (_, __) => Transform.translate(
@@ -286,20 +228,19 @@ class _SmallAction extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.10),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withOpacity(0.22)),
+            color: Colors.white12,
+            borderRadius: BorderRadius.circular(UiTokens.rXs),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(icon, size: 13, color: Colors.white.withOpacity(0.86)),
-              const SizedBox(width: 5),
+              Icon(icon, size: 13, color: Colors.white),
+              const SizedBox(width: 8),
               Text(label,
                   style: TextStyle(
-                      fontSize: 11.5, color: Colors.white.withOpacity(0.86))),
+                      fontSize: UiTokens.t11, color: Colors.white.withOpacity(0.86))),
             ],
           ),
         ),

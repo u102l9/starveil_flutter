@@ -20,7 +20,7 @@ class InlineControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(10, 20, 10, 8),
+        padding: const EdgeInsets.fromLTRB(12, 24, 12, 8),
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             colors: <Color>[Colors.transparent, Color(0xAA000000)],
@@ -57,8 +57,8 @@ class InlineControls extends StatelessWidget {
       );
 }
 
-/// 全屏控件：顶部返回 / 标题 / 实时时钟，底部进度条 + 常用操作。
-/// 播放源与选集是两个独立按钮，各自开自己的弹层。
+/// 全屏控件：顶部返回 / 标题 / 实时时钟，底部细进度条 + 播放/暂停 + 二级面板。
+/// 倍速 / 播放源 / 选集 / 下一集 / 弹幕都收进面板，不在控制条上平铺。
 class FullControls extends StatelessWidget {
   const FullControls({
     super.key,
@@ -92,10 +92,11 @@ class FullControls extends StatelessWidget {
             right: 0,
             top: 0,
             child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 8, 16, 24),
+              padding: const EdgeInsets.fromLTRB(
+                  UiTokens.s3, UiTokens.s2, UiTokens.s4, UiTokens.s6),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: <Color>[Color(0xAA000000), Colors.transparent],
+                  colors: <Color>[Color(0xB30E0F12), Color(0x000E0F12)],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                 ),
@@ -109,15 +110,17 @@ class FullControls extends StatelessWidget {
                       child: const Icon(Icons.arrow_back_ios_new_rounded,
                           size: 20, color: Colors.white),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: UiTokens.s3),
                     Expanded(
                       child: Text(title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: UiTokens.t15, color: Colors.white)),
+                              fontSize: UiTokens.t14,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white)),
                     ),
-                    // 右上角实时时钟（24 小时制，时分秒），取代原来的 90 秒快进。
+                    // 右上角实时时钟（24 小时制，时分秒）。
                     const _ClockText(),
                   ],
                 ),
@@ -129,10 +132,11 @@ class FullControls extends StatelessWidget {
             right: 0,
             bottom: 0,
             child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 24, 12, 10),
+              padding: const EdgeInsets.fromLTRB(
+                  UiTokens.s3, UiTokens.s6, UiTokens.s3, UiTokens.s2),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: <Color>[Colors.transparent, Color(0xCC000000)],
+                  colors: <Color>[Color(0x000E0F12), Color(0xCC0E0F12)],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                 ),
@@ -143,74 +147,30 @@ class FullControls extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     SeekRow(player: player),
-                    const SizedBox(height: 4),
+                    const SizedBox(width: double.infinity, height: UiTokens.s1),
                     Row(
                       children: <Widget>[
                         StreamBuilder<bool>(
                           stream: player.stream.playing,
                           initialData: player.state.playing,
-                          builder: (BuildContext c, AsyncSnapshot<bool> s) =>
+                          builder: (BuildContext c, AsyncSnapshot<bool> st) =>
                               GestureDetector(
-                            onTap: () =>
-                                (s.data == true) ? player.pause() : player.play(),
+                            onTap: () => (st.data == true)
+                                ? player.pause()
+                                : player.play(),
                             child: Icon(
-                                s.data == true
+                                st.data == true
                                     ? Icons.pause_rounded
                                     : Icons.play_arrow_rounded,
-                                size: 28,
+                                size: 24,
                                 color: Colors.white),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        GestureDetector(
-                          onTap: onNext,
-                          child: const Icon(Icons.skip_next_rounded,
-                              size: 25, color: Colors.white),
-                        ),
-                        const SizedBox(width: 10),
-                        GestureDetector(
-                          onTap: onToggleDanmaku,
-                          child: Icon(
-                              danmakuOn
-                                  ? Icons.subtitles_rounded
-                                  : Icons.subtitles_off_rounded,
-                              size: 21,
-                              color: danmakuOn ? Colors.white : Colors.white54),
-                        ),
                         const Spacer(),
-                        PopupMenuButton<double>(
-                          initialValue: rate,
-                          color: const Color(0xFF2A2A2A),
-                          onSelected: onRate,
-                          itemBuilder: (_) => <PopupMenuEntry<double>>[
-                            const PopupMenuItem<double>(
-                                value: 0.75, child: Text('0.75×',
-                                    style: TextStyle(color: Colors.white))),
-                            const PopupMenuItem<double>(
-                                value: 1.0, child: Text('1.0×',
-                                    style: TextStyle(color: Colors.white))),
-                            const PopupMenuItem<double>(
-                                value: 1.25, child: Text('1.25×',
-                                    style: TextStyle(color: Colors.white))),
-                            const PopupMenuItem<double>(
-                                value: 1.5, child: Text('1.5×',
-                                    style: TextStyle(color: Colors.white))),
-                            const PopupMenuItem<double>(
-                                value: 2.0, child: Text('2.0×',
-                                    style: TextStyle(color: Colors.white))),
-                          ],
-                          child: _TopBtn(
-                              label: '${rate == rate.toInt() ? rate.toInt() : rate}×'),
-                        ),
-                        const SizedBox(width: 6),
+                        // 二级面板入口：其余操作不与控制条平铺。
                         GestureDetector(
-                          onTap: onSources,
-                          child: _TopBtn(label: '播放源'),
-                        ),
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: onEpisodes,
-                          child: _TopBtn(label: '选集'),
+                          onTap: () => _openMore(context),
+                          child: const _TopBtn(label: '更多'),
                         ),
                       ],
                     ),
@@ -220,6 +180,104 @@ class FullControls extends StatelessWidget {
             ),
           ),
         ],
+      );
+
+  void _openMore(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (BuildContext c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              UiTokens.s4, UiTokens.s4, UiTokens.s4, UiTokens.s6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const Text('播放设置',
+                  style: TextStyle(
+                      fontSize: UiTokens.t16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white)),
+              const SizedBox(height: UiTokens.s4),
+              Wrap(
+                spacing: UiTokens.s2,
+                runSpacing: UiTokens.s2,
+                children: <Widget>[
+                  _PanelItem(label: '播放源', onTap: onSources),
+                  _PanelItem(label: '选集', onTap: onEpisodes),
+                  _PanelItem(label: '下一集', onTap: onNext),
+                  _PanelItem(label: '弹幕开关', onTap: onToggleDanmaku),
+                ],
+              ),
+              const SizedBox(height: UiTokens.s4),
+              Row(
+                children: <Widget>[
+                  const Text('倍速',
+                      style: TextStyle(
+                          fontSize: UiTokens.t12, color: Colors.white70)),
+                  const SizedBox(width: UiTokens.s3),
+                  PopupMenuButton<double>(
+                    initialValue: rate,
+                    color: const Color(0xFF22252B),
+                    onSelected: onRate,
+                    itemBuilder: (_) => <PopupMenuEntry<double>>[
+                      const PopupMenuItem<double>(
+                          value: 0.75,
+                          child: Text('0.75×',
+                              style: TextStyle(color: Colors.white))),
+                      const PopupMenuItem<double>(
+                          value: 1.0,
+                          child: Text('1.0×',
+                              style: TextStyle(color: Colors.white))),
+                      const PopupMenuItem<double>(
+                          value: 1.25,
+                          child: Text('1.25×',
+                              style: TextStyle(color: Colors.white))),
+                      const PopupMenuItem<double>(
+                          value: 1.5,
+                          child: Text('1.5×',
+                              style: TextStyle(color: Colors.white))),
+                      const PopupMenuItem<double>(
+                          value: 2.0,
+                          child: Text('2.0×',
+                              style: TextStyle(color: Colors.white))),
+                    ],
+                    child: _TopBtn(
+                        label:
+                            '${rate == rate.toInt() ? rate.toInt() : rate}×'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PanelItem extends StatelessWidget {
+  const _PanelItem({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () {
+          Navigator.of(context).pop();
+          onTap();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: UiTokens.s4, vertical: UiTokens.s3),
+          decoration: BoxDecoration(
+            color: Colors.white12,
+            borderRadius: BorderRadius.circular(UiTokens.rXs),
+          ),
+          child: Text(label,
+              style: const TextStyle(
+                  fontSize: UiTokens.t14, color: Colors.white)),
+        ),
       );
 }
 
@@ -259,14 +317,14 @@ class _ClockTextState extends State<_ClockText> {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: Colors.white12,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Colors.white24),
+          borderRadius: BorderRadius.circular(UiTokens.rXs),
+          border: Border.all(color: Colors.transparent),
         ),
         child: Text(_text,
-            style: const TextStyle(fontSize: 12, color: Colors.white)),
+            style: const TextStyle(fontSize: UiTokens.t12, color: Colors.white)),
       );
 }
 
@@ -276,14 +334,14 @@ class _TopBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: Colors.white12,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Colors.white24),
+          borderRadius: BorderRadius.circular(UiTokens.rXs),
+          border: Border.all(color: Colors.transparent),
         ),
         child: Text(label,
-            style: const TextStyle(fontSize: 11, color: Colors.white)),
+            style: const TextStyle(fontSize: UiTokens.t11, color: Colors.white)),
       );
 }
 
@@ -333,11 +391,11 @@ class _SeekRowState extends State<SeekRow> {
                   children: <Widget>[
                     Text(_fmt(posSnap.data ?? Duration.zero),
                         style: const TextStyle(
-                            fontSize: 11, color: Colors.white)),
+                            fontSize: UiTokens.t11, color: Colors.white)),
                     Expanded(child: _slider(context, value, max)),
                     Text(_fmt(dur),
                         style: const TextStyle(
-                            fontSize: 11, color: Colors.white70)),
+                            fontSize: UiTokens.t11, color: Colors.white70)),
                   ],
                 );
               }
@@ -346,16 +404,16 @@ class _SeekRowState extends State<SeekRow> {
                 children: <Widget>[
                   _slider(context, value, max),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
                       children: <Widget>[
                         Text(_fmt(posSnap.data ?? Duration.zero),
                             style: const TextStyle(
-                                fontSize: 12, color: Colors.white)),
+                                fontSize: UiTokens.t12, color: Colors.white)),
                         const Spacer(),
                         Text(_fmt(dur),
                             style: const TextStyle(
-                                fontSize: 12, color: Colors.white70)),
+                                fontSize: UiTokens.t12, color: Colors.white70)),
                       ],
                     ),
                   ),
@@ -369,9 +427,9 @@ class _SeekRowState extends State<SeekRow> {
   Widget _slider(BuildContext context, double value, double max) =>
       SliderTheme(
         data: SliderTheme.of(context).copyWith(
-          trackHeight: widget.compact ? 2 : 2.5,
+          trackHeight: _dragging != null ? 4 : 2,
           thumbShape: RoundSliderThumbShape(
-              enabledThumbRadius: widget.compact ? 6 : 7),
+              enabledThumbRadius: _dragging != null ? 8 : 5),
           overlayShape: SliderComponentShape.noOverlay,
         ),
         child: Slider(

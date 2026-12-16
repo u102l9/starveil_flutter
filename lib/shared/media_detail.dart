@@ -9,6 +9,7 @@ import '../models/entities.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'widgets.dart';
+import 'ui/adaptive.dart';
 import 'ui/kit.dart';
 
 /// 播放页里选中的影片 / 线路 / 剧集。
@@ -75,6 +76,7 @@ class _MediaDetailState extends State<MediaDetail> {
   int _tab = 0;
   bool _expandedSources = false;
   bool _expandedEpisodes = false;
+  bool _introExpanded = false;
   bool _loading = true;
   bool _commentsLoaded = false;
   String _error = '';
@@ -249,16 +251,16 @@ class _MediaDetailState extends State<MediaDetail> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
       builder: (BuildContext c) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(_vod?.name ?? '',
                   style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Text(intro.isEmpty ? '暂无剧情简介' : intro,
-                  style: const TextStyle(fontSize: 13, height: 1.75)
+                  style: const TextStyle(fontSize: UiTokens.t12, height: 1.75)
                       .copyWith(color: Brand.sub)),
             ],
           ),
@@ -268,16 +270,50 @@ class _MediaDetailState extends State<MediaDetail> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          _tabs(),
-          Expanded(child: _tab == 0 ? _detailTab() : _commentTab()),
-        ],
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (BuildContext c, BoxConstraints box) {
+          // 中等 / 宽档：左侧海报固定，右侧信息与选集；紧凑档：纵向。
+          if (!Adaptive.isCompact(box.maxWidth)) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                SizedBox(
+                  width: (box.maxWidth * 0.3).clamp(160.0, 220.0),
+                  child: Padding(
+                    padding: const EdgeInsets.all(UiTokens.s4),
+                    child: AspectRatio(
+                      aspectRatio: UiTokens.posterRatio,
+                      child: PosterImage(
+                        url: resolveImage(_vod?.pic ?? '', widget.origin),
+                        radius: UiTokens.rXs,
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      _tabs(),
+                      Expanded(child: _tab == 0 ? _detailTab(wide: true) : _commentTab()),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _tabs(),
+              Expanded(child: _tab == 0 ? _detailTab() : _commentTab()),
+            ],
+          );
+        },
       );
 
   Widget _tabs() => Container(
-        height: 46,
+        height: 44,
         decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: Brand.line))),
         child: Row(
@@ -296,45 +332,29 @@ class _MediaDetailState extends State<MediaDetail> {
           if (index == 1) _loadComments();
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
+          padding: const EdgeInsets.symmetric(horizontal: UiTokens.s5),
           alignment: Alignment.center,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(label,
-                  style: TextStyle(
-                      fontSize: UiTokens.t15,
-                      color: _tab == index ? Brand.accent : Brand.sub)),
-              const SizedBox(height: 5),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: _tab == index ? 18 : 0,
-                height: 3,
-                decoration: BoxDecoration(
-                    color: Brand.accent,
-                    borderRadius: BorderRadius.circular(2)),
-              ),
-            ],
-          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: UiTokens.t14,
+                  fontWeight: _tab == index ? FontWeight.w600 : FontWeight.w400,
+                  color: _tab == index ? Brand.text : Brand.sub)),
         ),
       );
 
-  Widget _detailTab() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+  Widget _detailTab({bool wide = false}) {
+    if (_loading) {
+      return const LoadingState(label: '正在加载影片信息…');
+    }
     if (_error.isNotEmpty) {
-      return Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-        Text(_error, style: TextStyle(fontSize: 13, color: Brand.sub)),
-        const SizedBox(height: 12),
-        SoftButton(
-            label: '重新加载',
-            icon: Icons.refresh_rounded,
-            onTap: _load),
-      ]));
+      return ErrorState(_error, onRetry: _load);
     }
     return ListView(
-      padding: const EdgeInsets.only(bottom: 16),
+      key: const PageStorageKey<String>('media_detail'),
+      padding: EdgeInsets.only(bottom: UiTokens.s6),
       children: <Widget>[
+        // 背景图在上（宽档已有左侧海报，不再重复铺底）
+        if (!wide) _backdrop(),
         _infoCard(),
         if (_groups.isNotEmpty) ...<Widget>[
           _sectionTitle('播放源',
@@ -349,7 +369,7 @@ class _MediaDetailState extends State<MediaDetail> {
           _episodeList(),
         ] else
           const Padding(
-            padding: EdgeInsets.all(24),
+            padding: EdgeInsets.all(UiTokens.s6),
             child: EmptyState(
                 title: '暂无播放源', subtitle: '这部片子还没有上架播放地址'),
           ),
@@ -358,7 +378,8 @@ class _MediaDetailState extends State<MediaDetail> {
           PosterRail(
             items: _guess,
             origin: widget.origin,
-            height: 218,
+            height: 216,
+            cardWidth: 116,
             onTap: widget.onOther,
           ),
         ],
@@ -366,90 +387,96 @@ class _MediaDetailState extends State<MediaDetail> {
     );
   }
 
-  Widget _infoCard() => Container(
-        margin: const EdgeInsets.fromLTRB(14, 14, 14, 4),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Brand.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(UiTokens.rMd),
-          border: Border.all(color: Brand.line),
-        ),
-        child: Row(
-          children: <Widget>[
-            SizedBox(
-              width: 58,
-              height: 78,
-              child: PosterImage(
-                  url: resolveImage(_vod?.pic ?? '', widget.origin),
-                  radius: 8),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text((_vod?.name ?? '').isEmpty ? '未命名影片' : _vod!.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
-                  const SizedBox(height: 7),
-                  Text(
-                    <String>[
-                      _classOf(),
-                      _vod?.area ?? '',
-                      (_m['vod_lang'] ?? '').toString(),
-                      _vod?.year ?? '',
-                      _vod?.remarks ?? '',
-                    ].where((String e) => e.isNotEmpty).join(' / '),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: Brand.sub),
-                  ),
-                ],
+  /// 窄屏顶部背景图：固定高度，占位尺寸先定好，不会逐块出图跳动。
+  Widget _backdrop() => PosterBackdrop(
+        url: resolveImage(_vod?.pic ?? '', widget.origin),
+        height: 200,
+        darken: 0.7,
+        child: const SizedBox.shrink(),
+      );
+
+  /// 片名 + 评分/年份/类型一行元信息 + 简介两行可展开。
+  Widget _infoCard() {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final List<String> meta = <String>[
+      if ((_vod?.score ?? '').trim().isNotEmpty) (_vod!.score).trim(),
+      _vod?.year ?? '',
+      _classOf(),
+      _vod?.area ?? '',
+      ( _m['vod_lang'] ?? '').toString(),
+      _vod?.remarks ?? '',
+    ].where((String e) => e.trim().isNotEmpty).toList();
+    final String intro =
+        (_m['vod_content'] ?? _m['vod_blurb'] ?? _vod?.content ?? '')
+            .toString()
+            .trim();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          UiTokens.s4, UiTokens.s4, UiTokens.s4, UiTokens.s2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            (_vod?.name ?? '').isEmpty ? '未命名影片' : _vod!.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: UiTokens.t24,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface),
+          ),
+          if (meta.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: UiTokens.s2),
+              child: Text(
+                meta.join('  ·  '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: UiTokens.t12, color: scheme.onSurfaceVariant),
               ),
             ),
-            GestureDetector(
-              onTap: _showIntro,
-              child: Row(children: <Widget>[
-                Text('简介', style: TextStyle(fontSize: 12, color: Brand.sub)),
-                Icon(Icons.chevron_right_rounded,
-                    size: 16, color: Brand.faint),
-              ]),
+          if (intro.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: UiTokens.s3),
+              child: GestureDetector(
+                onTap: () => setState(() => _introExpanded = !_introExpanded),
+                child: Text(
+                  intro,
+                  maxLines: _introExpanded ? 8 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: UiTokens.t12,
+                      height: 1.6,
+                      color: scheme.onSurfaceVariant),
+                ),
+              ),
             ),
-          ],
-        ),
-      );
+        ],
+      ),
+    );
+  }
 
   Widget _sectionTitle(String title,
           {VoidCallback? onExpand, bool expanded = false}) =>
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+        padding: const EdgeInsets.fromLTRB(
+            UiTokens.s4, UiTokens.s5, UiTokens.s4, UiTokens.s2),
         child: Row(
           children: <Widget>[
-            Container(
-              width: 3,
-              height: 15,
-              decoration: BoxDecoration(
-                  color: Brand.accent,
-                  borderRadius: BorderRadius.circular(2)),
+            Expanded(
+              child: Text(title,
+                  style: TextStyle(
+                      fontSize: UiTokens.t16,
+                      fontWeight: FontWeight.w600,
+                      color: Brand.text)),
             ),
-            const SizedBox(width: 8),
-            Text(title,
-                style: TextStyle(fontSize: UiTokens.t15, color: Brand.text)),
-            const Spacer(),
             if (onExpand != null)
-              GestureDetector(
-                onTap: onExpand,
-                child: Row(children: <Widget>[
-                  Text(expanded ? '收起' : '展开',
-                      style: TextStyle(fontSize: 12, color: Brand.sub)),
-                  Icon(
-                      expanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.chevron_right_rounded,
-                      size: 16,
-                      color: Brand.faint),
-                ]),
+              TextButton(
+                onPressed: onExpand,
+                child: Text(expanded ? '收起' : '展开',
+                    style: TextStyle(
+                        fontSize: UiTokens.t12, color: Brand.sub)),
               ),
           ],
         ),
@@ -467,7 +494,7 @@ class _MediaDetailState extends State<MediaDetail> {
     ];
     if (_expandedSources) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Wrap(spacing: 9, runSpacing: 9, children: cards),
       );
     }
@@ -475,40 +502,51 @@ class _MediaDetailState extends State<MediaDetail> {
       height: 52,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: cards.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 9),
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
         itemBuilder: (_, int i) => cards[i],
       ),
     );
   }
 
+  /// 选集：紧凑方块网格，不做一行一个长条卡片；列数跟着可用宽度走。
   Widget _episodeList() {
     final List<PlayEpisode> eps =
         _groups.isEmpty ? <PlayEpisode>[] : _groups[_gi].episodes;
-    final List<Widget> cards = <Widget>[
-      for (int i = 0; i < eps.length; i++)
-        _EpisodeCard(
-          label: eps[i].name,
-          selected: i == _ei,
-          onTap: () => _pickEpisode(_gi, i),
-        ),
-    ];
-    if (_expandedEpisodes) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Wrap(spacing: 9, runSpacing: 9, children: cards),
-      );
-    }
-    return SizedBox(
-      height: 56,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        itemCount: cards.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 9),
-        itemBuilder: (_, int i) => cards[i],
-      ),
+    return LayoutBuilder(
+      builder: (BuildContext c, BoxConstraints box) {
+        final int cols = box.maxWidth >= 720
+            ? 8
+            : (box.maxWidth >= 480 ? 6 : 4);
+        final List<Widget> cards = <Widget>[
+          for (int i = 0; i < eps.length; i++)
+            _EpisodeCard(
+              label: eps[i].name,
+              selected: i == _ei,
+              onTap: () => _pickEpisode(_gi, i),
+            ),
+        ];
+        if (!_expandedEpisodes && cards.length > cols * 2) {
+          // 收起态先给两行，展开后全部铺开，避免长剧集撑爆页面。
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: UiTokens.s4),
+            child: Wrap(
+              spacing: UiTokens.s2,
+              runSpacing: UiTokens.s2,
+              children: cards.take(cols * 2).toList(),
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: UiTokens.s4),
+          child: Wrap(
+            spacing: UiTokens.s2,
+            runSpacing: UiTokens.s2,
+            children: cards,
+          ),
+        );
+      },
     );
   }
 
@@ -519,7 +557,7 @@ class _MediaDetailState extends State<MediaDetail> {
                 ? Center(
                     child: Text('还没有评论，来说两句',
                         style:
-                            TextStyle(fontSize: 12.5, color: Brand.faint)))
+                            TextStyle(fontSize: UiTokens.t12, color: Brand.faint)))
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                     itemCount: _comments.length,
@@ -530,7 +568,7 @@ class _MediaDetailState extends State<MediaDetail> {
                           (r['user_nick_name'] ?? r['comment_name'] ?? '用户')
                               .toString();
                       return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
@@ -540,20 +578,20 @@ class _MediaDetailState extends State<MediaDetail> {
                               child: Text(
                                   name.isEmpty ? '用' : name.substring(0, 1),
                                   style: TextStyle(
-                                      fontSize: 12, color: Brand.sub)),
+                                      fontSize: UiTokens.t12, color: Brand.sub)),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Text(name,
                                       style: TextStyle(
-                                          fontSize: 12, color: Brand.sub)),
-                                  const SizedBox(height: 5),
+                                          fontSize: UiTokens.t12, color: Brand.sub)),
+                                  const SizedBox(height: 8),
                                   Text((r['content'] ?? '').toString(),
                                       style: const TextStyle(
-                                              fontSize: 13, height: 1.6)
+                                              fontSize: UiTokens.t12, height: 1.6)
                                           .copyWith(color: Brand.text)),
                                 ],
                               ),
@@ -565,7 +603,7 @@ class _MediaDetailState extends State<MediaDetail> {
                   ),
           ),
           Container(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: Brand.line))),
             child: Row(
@@ -586,13 +624,13 @@ class _MediaDetailState extends State<MediaDetail> {
                   onTap: _sendComment,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 11),
+                        horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                         color: Brand.accent,
-                        borderRadius: BorderRadius.circular(8)),
+                        borderRadius: BorderRadius.circular(UiTokens.rXs)),
                     child: Text('发送',
                         style:
-                            TextStyle(fontSize: 12.5, color: Brand.onAccent)),
+                            TextStyle(fontSize: UiTokens.t12, color: Brand.onAccent)),
                   ),
                 ),
               ],
@@ -615,37 +653,41 @@ class _SourceCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-          decoration: BoxDecoration(
-            color: selected ? Brand.accentSoft : Brand.surface,
-            borderRadius: BorderRadius.circular(9),
-            border:
-                Border.all(color: selected ? Brand.accent : Brand.line),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(label,
-                  style: TextStyle(
-                      fontSize: 12.5,
-                      color: selected ? Brand.accent : Brand.text)),
-              const SizedBox(width: 7),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                    color: Brand.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(4)),
-                child: Text('$count',
-                    style: TextStyle(fontSize: 10, color: Brand.faint)),
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: UiTokens.s4, vertical: UiTokens.s2),
+        decoration: BoxDecoration(
+          color: selected ? scheme.primary : scheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(UiTokens.rPill),
         ),
-      );
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: UiTokens.t12,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected
+                        ? scheme.onPrimary
+                        : scheme.onSurfaceVariant)),
+            const SizedBox(width: UiTokens.s2),
+            Text('$count',
+                style: TextStyle(
+                    fontSize: UiTokens.t11,
+                    color: selected
+                        ? scheme.onPrimary
+                        : scheme.onSurfaceVariant)),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _EpisodeCard extends StatelessWidget {
@@ -658,25 +700,29 @@ class _EpisodeCard extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// 紧凑方块：集数可到三位数也不溢出，选中态用唯一强调色。
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 74),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? Brand.accentSoft : Brand.surface,
-            borderRadius: BorderRadius.circular(9),
-            border:
-                Border.all(color: selected ? Brand.accent : Brand.line),
-          ),
-          child: Text(label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: 12.5,
-                  color: selected ? Brand.accent : Brand.text)),
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 64,
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? scheme.primary : scheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(UiTokens.rXs),
         ),
-      );
+        child: Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: UiTokens.t12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? scheme.onPrimary : scheme.onSurfaceVariant)),
+      ),
+    );
+  }
 }

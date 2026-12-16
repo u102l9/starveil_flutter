@@ -101,8 +101,8 @@ class _ScanPageState extends State<ScanPage> {
                   width: 240,
                   height: 240,
                   decoration: BoxDecoration(
-                    border: Border.all(color: Brand.gold, width: 2),
-                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.transparent),
+                    borderRadius: BorderRadius.circular(UiTokens.rXs),
                   ),
                 ),
               ),
@@ -118,11 +118,11 @@ class _ScanPageState extends State<ScanPage> {
                     '对准好友的分享二维码或一起看邀请码\n识别后自动进入对应页面',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 13,
+                        fontSize: UiTokens.t12,
                         height: 1.7,
                         color: Colors.white.withOpacity(0.82)),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   OutlinedButton.icon(
                     onPressed: _picking ? null : _pickFromAlbum,
                     icon: _picking

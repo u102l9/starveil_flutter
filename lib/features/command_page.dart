@@ -50,7 +50,7 @@ class _CommandPageState extends State<CommandPage> {
               Text('好友分享，一键直达',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 18,
+                      fontSize: UiTokens.t18,
                       fontWeight: FontWeight.w600,
                       color: Brand.text)),
               const SizedBox(height: Spacing.md),
@@ -59,7 +59,7 @@ class _CommandPageState extends State<CommandPage> {
                 '点「进入页面」直达对应影片、剧集或一起看房间。\n'
                 '软件不会自动读取剪贴板。',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, height: 1.8, color: Brand.sub),
+                style: TextStyle(fontSize: UiTokens.t12, height: 1.8, color: Brand.sub),
               ),
               const SizedBox(height: Spacing.xl),
               TextField(
@@ -71,7 +71,7 @@ class _CommandPageState extends State<CommandPage> {
                   filled: true,
                   fillColor: Brand.surfaceContainerLow,
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(UiTokens.rXs),
                       borderSide: BorderSide(color: Brand.line)),
                 ),
                 onChanged: (_) {
@@ -81,7 +81,7 @@ class _CommandPageState extends State<CommandPage> {
               if (_error != null) ...<Widget>[
                 const SizedBox(height: Spacing.sm),
                 Text(_error!,
-                    style: TextStyle(fontSize: 12, color: Brand.danger)),
+                    style: TextStyle(fontSize: UiTokens.t12, color: Brand.danger)),
               ],
               const SizedBox(height: Spacing.lg),
               SizedBox(
@@ -103,7 +103,7 @@ class _CommandPageState extends State<CommandPage> {
               const SizedBox(height: Spacing.xl),
               Text('分享码经过加密，不会显示影片编号、房间码等参数',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: Brand.faint)),
+                  style: TextStyle(fontSize: UiTokens.t11, color: Brand.faint)),
             ],
           ),
         ),

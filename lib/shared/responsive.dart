@@ -1,12 +1,10 @@
 import 'package:flutter/widgets.dart';
 import '../core/platform/capabilities.dart';
 
-/// 桌面宽屏判定：只有「桌面端 + 宽度够」才切左右布局。
-///
-/// 手机 / 窄窗口保持原来的上下结构。阈值 900 是经验值：小于这个宽度
-/// 再切左右会把播放器压得太小；桌面窗口最大化时通常 1200+。
+/// 桌面宽屏判定：只有「桌面端 + 宽档(>1000)」才切左右布局，
+/// 与 Adaptive 的三档断点一致；窄 / 中等窗口保持上下结构。
 bool isWideDesktop(BuildContext context) =>
-    Capabilities.isDesktop && MediaQuery.of(context).size.width >= 900;
+    Capabilities.isDesktop && MediaQuery.of(context).size.width > 1000;
 
 /// 左右布局里左侧播放器区域的宽度占比（右侧是信息 / 播放源 / 猜你喜欢）。
 /// 66% 在 1280 窗口下约 845px，16:9 视频高约 475px，留得下控制条与操作条。

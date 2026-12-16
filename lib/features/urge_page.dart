@@ -100,21 +100,21 @@ class _UrgePageState extends State<UrgePage> {
       );
 
   Widget _target() => Container(
-        margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        padding: const EdgeInsets.all(14),
+        margin: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
             color: Brand.surfaceContainerLow,
             borderRadius: BorderRadius.circular(UiTokens.rMd),
-            border: Border.all(color: Brand.line)),
+            border: Border.all(color: Colors.transparent)),
         child: Row(children: <Widget>[
           Icon(Icons.alarm_rounded, size: 19, color: Brand.accent),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               widget.vodName.isNotEmpty
                   ? '催更《${widget.vodName}》'
                   : '想看哪部更新？告诉我们片名',
-              style: TextStyle(fontSize: 13.5, color: Brand.text),
+              style: TextStyle(fontSize: UiTokens.t12, color: Brand.text),
             ),
           ),
         ]),
@@ -136,7 +136,7 @@ class _UrgePageState extends State<UrgePage> {
                 isDense: true,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: GoldButton(
@@ -149,9 +149,9 @@ class _UrgePageState extends State<UrgePage> {
       );
 
   Widget _section() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 22, 16, 8),
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
         child: Text('最近的催更',
-            style: TextStyle(fontSize: 13.5, color: Brand.text)),
+            style: TextStyle(fontSize: UiTokens.t12, color: Brand.text)),
       );
 
   Widget _list() {
@@ -176,18 +176,18 @@ class _UrgePageState extends State<UrgePage> {
               decoration: BoxDecoration(
                   color: Brand.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(UiTokens.rMd),
-                  border: Border.all(color: Brand.line)),
+                  border: Border.all(color: Colors.transparent)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   if ((r['vod_name'] ?? '').toString().isNotEmpty)
                     Text('《${r['vod_name']}》',
                         style: TextStyle(
-                            fontSize: 12.5, color: Brand.accent)),
-                  const SizedBox(height: 5),
+                            fontSize: UiTokens.t12, color: Brand.accent)),
+                  const SizedBox(height: 8),
                   Text((r['content'] ?? '').toString(),
                       style: TextStyle(
-                          fontSize: 13, color: Brand.text, height: 1.6)),
+                          fontSize: UiTokens.t12, color: Brand.text, height: 1.6)),
                 ],
               ),
             ),

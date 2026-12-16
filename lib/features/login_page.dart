@@ -84,7 +84,7 @@ class _LoginPageState extends State<LoginPage> {
       body: AmbientBackdrop(
         child: SafeArea(
           child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 30),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
           children: <Widget>[
             Center(
               child: Container(
@@ -92,7 +92,7 @@ class _LoginPageState extends State<LoginPage> {
                 height: 72,
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(UiTokens.rMd),
                 ),
                 child: Icon(Icons.play_arrow_rounded, size: 42, color: scheme.onPrimaryContainer),
               ),
@@ -101,7 +101,7 @@ class _LoginPageState extends State<LoginPage> {
             Center(
               child: Text(AppConfig.appName, style: Theme.of(context).textTheme.headlineSmall),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Center(
               child: Text(AppConfig.slogan, style: Theme.of(context).textTheme.bodySmall),
             ),
@@ -134,14 +134,14 @@ class _LoginPageState extends State<LoginPage> {
                   },
                 ),
                 const SizedBox(width: 4),
-                const Expanded(child: Text('我已阅读并同意', style: TextStyle(fontSize: 12))),
+                const Expanded(child: Text('我已阅读并同意', style: TextStyle(fontSize: UiTokens.t12))),
                 GestureDetector(
                   onTap: () => context.push('/legal', extra: 'agreement'),
-                  child: Text('《用户协议》', style: TextStyle(fontSize: 12, color: scheme.primary)),
+                  child: Text('《用户协议》', style: TextStyle(fontSize: UiTokens.t12, color: scheme.primary)),
                 ),
                 GestureDetector(
                   onTap: () => context.push('/legal', extra: 'privacy'),
-                  child: Text('《隐私政策》', style: TextStyle(fontSize: 12, color: scheme.primary)),
+                  child: Text('《隐私政策》', style: TextStyle(fontSize: UiTokens.t12, color: scheme.primary)),
                 ),
               ],
             ),
@@ -162,7 +162,7 @@ class _LoginPageState extends State<LoginPage> {
             if (_msg != null) ...<Widget>[
               const SizedBox(height: Spacing.lg),
               Center(
-                child: Text(_msg!, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: scheme.error)),
+                child: Text(_msg!, textAlign: TextAlign.center, style: TextStyle(fontSize: UiTokens.t12, color: scheme.error)),
               ),
             ],
           ],

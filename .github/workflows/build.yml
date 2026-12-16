@@ -229,6 +229,32 @@ jobs:
             [System.IO.File]::WriteAllText($p, $s, $enc)
           }
 
+      - name: 设置窗口最小尺寸（缩到最窄不溢出）
+        shell: pwsh
+        run: |
+          $p = 'windows/runner/win32_window.cpp'
+          if (Test-Path $p) {
+            $enc = [System.Text.UTF8Encoding]::new($false)
+            $s = [System.IO.File]::ReadAllText($p, $enc)
+            # Keep the minimum window wide enough for the compact layout (3 poster columns).
+            $case = (@(
+              '    case WM_GETMINMAXINFO: {'
+              '      MINMAXINFO* mmi = reinterpret_cast<MINMAXINFO*>(lparam);'
+              '      mmi->ptMinTrackSize.x = 480;'
+              '      mmi->ptMinTrackSize.y = 420;'
+              '      return 0;'
+              '    }'
+            ) -join "`n") + "`n"
+            if ($s.Contains('WM_GETMINMAXINFO')) {
+              Write-Host 'WM_GETMINMAXINFO already present, skip'
+            } elseif ($s.Contains('case WM_SIZE:')) {
+              $s = $s.Replace('    case WM_SIZE:', $case + '    case WM_SIZE:')
+              [System.IO.File]::WriteAllText($p, $s, $enc)
+            } else {
+              Write-Host '::warning::win32_window.cpp has no WM_SIZE marker, skip min size patch'
+            }
+          }
+
       - name: 清理构建缓存
         shell: bash
         run: flutter clean
