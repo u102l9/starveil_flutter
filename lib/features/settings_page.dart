@@ -150,8 +150,7 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(height: UiTokens.s6),
             Center(
               child: Text(
-                '${AppConfig.copyright}
-${Capabilities.platformLabel} 客户端 · v${AppConfig.version} (${AppConfig.buildNumber})',
+                '${AppConfig.copyright}\n${Capabilities.platformLabel} 客户端 · v${AppConfig.version} (${AppConfig.buildNumber})',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
